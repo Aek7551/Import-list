@@ -31,7 +31,8 @@ body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font);font-
   padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 110px}
 header{position:sticky;top:0;z-index:4;background:var(--bg);padding:12px 0 8px;display:flex;align-items:baseline;justify-content:space-between;gap:12px}
 header h1{font-size:19px;margin:0}
-header span{font-size:12px;color:var(--muted)}
+.syn{border:0;background:none;color:var(--muted);font:inherit;font-size:12px;padding:8px 0;cursor:pointer;text-align:right}
+.syn.bad{color:var(--bad);font-weight:700}
 main{max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
 header{max-width:560px;margin:0 auto}
 .panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:12px;min-width:0}
@@ -107,7 +108,7 @@ mark{background:var(--hl);color:inherit;border-radius:3px;padding:0 1px}
 #fbody{display:flex;flex-direction:column;gap:10px}
 </style>
 
-<header><h1>บันทึกตรวจสอบ</h1><span>FM-QC-04 Rev.00</span></header>
+<header><h1>บันทึกตรวจสอบ</h1><button type="button" id="syn" class="syn">FM-QC-04 Rev.00</button></header>
 <main id="app"></main>
 <nav id="tabs"><div class="in">
   <button data-tab="list">รายการ</button>
@@ -130,7 +131,7 @@ var TYPES={1:'วัตถุดิบเชิงเดี่ยว',2:'สิ�
 var TS={1:'วัตถุดิบ',2:'BULK',3:'FG',4:'ปั่นผสม',5:'อื่นๆ'};
 var MTH=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
 var KEY='qc-fm04-v1';
-var db={recs:[],next:1}, stored=true;
+var db={recs:[],next:1,tomb:[],dirty:{},since:0}, stored=true;
 var $=function(s,r){return (r||document).querySelector(s)};
 var $$=function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s))};
 var app=$('#app');
@@ -143,15 +144,131 @@ function ymOf(r){return (r.date||'').slice(0,7)}
 function toast(t){var e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(function(){e.hidden=true},2200)}
 
 /* ---------- storage ---------- */
-function load(){try{var s=localStorage.getItem(KEY);if(s){var o=JSON.parse(s);if(o&&o.recs){db=o;return true}}}catch(e){stored=false}return false}
+var CFGK='qc-fm04-cfg',DEFAULT_URL='https://script.google.com/macros/s/AKfycbxHcft9bawWEYqb7y89CMHcHyPtCw6YR-36-3snvp0XRbtfdxyodf0OAuCVMMw8lqD2KQ/exec',cfg={url:'',code:''};
+try{var cs0=localStorage.getItem(CFGK);if(cs0)cfg=JSON.parse(cs0)||cfg}catch(e){}
+function saveCfg(){try{localStorage.setItem(CFGK,JSON.stringify(cfg))}catch(e){}}
+function syncUrl(){return String(cfg.url||DEFAULT_URL||'').trim()}
+function emptyDb(){return {recs:[],next:1,tomb:[],dirty:{},since:0}}
+function isSeedUid(u){return /^s\d+$/.test(u||'')}
+function newUid(){return 'u'+Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
+function load(){
+  try{var s=localStorage.getItem(KEY);if(s){var o=JSON.parse(s);if(o&&o.recs){db=o;
+    db.tomb=db.tomb||[];db.dirty=db.dirty||{};db.since=db.since||0;
+    if(db.recs.some(function(r){return !r.uid})){
+      var taken={};db.recs.forEach(function(r){if(r.uid)taken[r.uid]=1});
+      db.recs.forEach(function(r){if(!r.uid){regRec(r,taken);if(!isSeedUid(r.uid))db.dirty[r.uid]=1}});
+    }
+    return true}}}catch(e){stored=false}
+  return false}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){stored=false;toast('บันทึกลงเครื่องไม่ได้')}}
-function fromRows(rows){return rows.map(function(a){var o={};F.forEach(function(k,i){o[k]=a[i]==null?'':a[i]});o.type=+o.type||2;return o})}
-function addRows(rows,replace){
-  var recs=fromRows(rows);
-  if(replace){db={recs:[],next:1}}
-  recs.forEach(function(r){r.id=db.next++;db.recs.push(r)});
-}
+function saveAndSync(){save();scheduleSync(1200)}
+function fromRows(rows){return rows.map(function(a){var o={};F.forEach(function(k,i){o[k]=a[i]==null?'':a[i]});o.type=+o.type||2;
+  if(a.length>F.length){if(a[F.length])o.uid=String(a[F.length]);if(a[F.length+1]!=null&&a[F.length+1]!=='')o.upd=+a[F.length+1]}
+  return o})}
 function dupKey(r){return [r.date,r.trade,r.batch,r.note].join('|')}
+/* รหัสประจำรายการ: ข้อมูลตั้งต้นใช้ s0,s1,... เหมือนกันทุกเครื่อง จึงไม่ซ้ำเมื่อซิงก์ */
+function seedUidMap(){
+  if(seedUidMap.m)return seedUidMap.m;var m={},rows=seedRows()||[];
+  rows.forEach(function(a,i){var k=dupKey(fromRows([a])[0]);(m[k]=m[k]||[]).push('s'+i)});
+  return seedUidMap.m=m;
+}
+function assignUid(r,taken){
+  var a=seedUidMap()[dupKey(r)]||[];
+  for(var i=0;i<a.length;i++)if(!taken[a[i]]){taken[a[i]]=1;return a[i]}
+  var u=newUid();taken[u]=1;return u;
+}
+function regRec(r,taken){
+  if(!r.uid||taken[r.uid])r.uid=assignUid(r,taken);else taken[r.uid]=1;
+  if(typeof r.upd!=='number'||isNaN(r.upd))r.upd=isSeedUid(r.uid)?0:Date.now();
+  return r;
+}
+function addRows(rows,replace){
+  if(replace)db=emptyDb();
+  var taken={};db.recs.forEach(function(r){taken[r.uid]=1});
+  fromRows(rows).forEach(function(r){regRec(r,taken);r.id=db.next++;db.recs.push(r)});
+}
+
+/* ---------- sync (Google Sheets) ---------- */
+var syncState='idle',syncMsg='',lastOk=0,syncing=false,again=false,syncT=null;
+function hhmm(ts){var d=new Date(ts);return pad(d.getHours())+':'+pad(d.getMinutes())}
+function pendingN(){return Object.keys(db.dirty).length+db.tomb.length}
+function synText(){
+  if(!syncUrl())return 'FM-QC-04 Rev.00';
+  if(syncState==='busy')return 'กำลังซิงก์…';
+  if(syncState==='auth')return 'ใส่รหัสร่วม';
+  if(syncState==='offline'||syncState==='err')return 'ซิงก์ไม่ได้'+(pendingN()?' · รอส่ง '+pendingN():'');
+  if(pendingN())return 'รอส่ง '+pendingN()+' รายการ';
+  return lastOk?'ซิงก์แล้ว '+hhmm(lastOk):'ยังไม่ซิงก์';
+}
+function setSyn(){
+  var e=$('#syn');if(e){e.textContent=synText();e.className='syn'+((syncState==='auth'||syncState==='err'||syncState==='offline')&&syncUrl()?' bad':'')}
+  var p=$('#synstat');if(p){p.textContent=!syncUrl()?'ยังไม่ได้เชื่อมต่อ':(synText()+(syncMsg?' — '+syncMsg:''))}
+}
+function normDate(v){
+  v=String(v||'').trim();if(/^\d{4}-\d{2}-\d{2}$/.test(v))return v;
+  var m=v.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})/);if(!m)return '';
+  var y=+m[3];if(y<100)y+=2500;if(y>2400)y-=543;return y+'-'+pad(+m[2])+'-'+pad(+m[1]);
+}
+function applyRemote(list){
+  var byUid={};db.recs.forEach(function(r){byUid[r.uid]=r});
+  var tomb={};db.tomb.forEach(function(t){tomb[t.uid]=t});
+  list.forEach(function(x){
+    var loc=byUid[x.uid];
+    if(db.dirty[x.uid]&&loc&&loc.upd>x.upd)return;
+    if(tomb[x.uid]&&tomb[x.uid].upd>=x.upd)return;
+    if(x.del){if(loc){db.recs=db.recs.filter(function(r){return r.uid!==x.uid});delete byUid[x.uid]}delete db.dirty[x.uid];return}
+    var o={};F.forEach(function(k){o[k]=x[k]==null?'':x[k]});
+    o.type=+o.type||2;o.date=normDate(o.date);o.labdate=normDate(o.labdate);o.g=o.g==='B'?'B':'A';
+    if(o.dil!=='pass'&&o.dil!=='fail')o.dil='';if(o.res!=='pass'&&o.res!=='fail')o.res='';
+    if(loc){F.forEach(function(k){loc[k]=o[k]});loc.upd=x.upd}
+    else{o.uid=x.uid;o.upd=x.upd;o.id=db.next++;db.recs.push(o);byUid[x.uid]=o}
+    delete db.dirty[x.uid];
+  });
+}
+function jf(url,opt){return fetch(url,opt).then(function(r){return r.json()})}
+function pull(){
+  var u=syncUrl(),since=db.since||0;
+  return jf(u+(u.indexOf('?')>-1?'&':'?')+'action=list&since='+since+'&code='+encodeURIComponent(cfg.code||'')).then(function(j){
+    if(!j||!j.ok)throw {auth:j&&j.error==='unauthorized',msg:(j&&j.error)||'error'};
+    applyRemote(j.recs);
+    var mx=since;j.recs.forEach(function(x){if(x.srv>mx)mx=x.srv});
+    if(since===0){var on={};j.recs.forEach(function(x){on[x.uid]=1});db.recs.forEach(function(r){if(!on[r.uid])db.dirty[r.uid]=1})}
+    db.since=mx;
+  });
+}
+function push(){
+  var u=syncUrl(),items=[],byUid={};
+  db.recs.forEach(function(r){byUid[r.uid]=r;if(db.dirty[r.uid]){var o={uid:r.uid,upd:r.upd};F.forEach(function(k){o[k]=r[k]});items.push(o)}});
+  db.tomb.forEach(function(t){items.push({uid:t.uid,upd:t.upd,del:true})});
+  if(!items.length)return Promise.resolve(0);
+  var p=Promise.resolve();
+  for(var i=0;i<items.length;i+=100)(function(ch){
+    p=p.then(function(){return jf(u,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'push',code:cfg.code||'',recs:ch})}).then(function(j){
+      if(!j||!j.ok)throw {auth:j&&j.error==='unauthorized',msg:(j&&j.error)||'error'};
+      ch.forEach(function(o){
+        if(o.del){db.tomb=db.tomb.filter(function(t){return t.uid!==o.uid})}
+        else{var r=byUid[o.uid];if(r&&r.upd===o.upd)delete db.dirty[o.uid]}
+      });
+      save();setSyn();
+    })});
+  })(items.slice(i,i+100));
+  return p.then(function(){return items.length});
+}
+function refreshView(){
+  if(view==='list'&&$('#res'))draw();else if(view==='sum')renderSum();
+}
+function sync(){
+  if(!syncUrl()){setSyn();return Promise.resolve()}
+  if(syncing){again=true;return Promise.resolve()}
+  syncing=true;syncState='busy';syncMsg='';setSyn();
+  return pull().then(push).then(function(n){return n?pull():0}).then(function(){syncState='ok';lastOk=Date.now()}).catch(function(e){
+    if(e&&e.auth){syncState='auth';syncMsg='รหัสร่วมไม่ถูกต้อง'}
+    else if(e&&e.msg){syncState='err';syncMsg=String(e.msg)}
+    else if(e instanceof SyntaxError){syncState='err';syncMsg='ตอบกลับไม่ถูกต้อง ตรวจสอบลิงก์ และสิทธิ์การเข้าถึงต้องเป็น Anyone'}
+    else{syncState='offline';syncMsg='เชื่อมต่อไม่ได้ ข้อมูลที่เพิ่มไว้จะถูกส่งเมื่อกลับมาออนไลน์'}
+  }).then(function(){syncing=false;save();setSyn();refreshView();if(again){again=false;scheduleSync(500)}});
+}
+function scheduleSync(ms){if(!syncUrl())return;clearTimeout(syncT);syncT=setTimeout(sync,ms||1500)}
 
 /* ---------- helpers ---------- */
 /* รอผล = หมายเหตุมีคำว่า "คำขอส่งวิเคราะห์" แต่ยังไม่มีเลขที่คำขอ */
@@ -287,7 +404,7 @@ function draw(){
   var n=activeCount();$('#fcount').textContent='ค้นหา'+(n?' ('+n+' ตัวกรอง)':'');
   var all=sortedRecs().filter(function(r){return match(r)}), show=all.slice(0,flt.lim);
   $('#cnt').textContent=db.recs.length?('พบ '+all.length+' จาก '+db.recs.length+' รายการ'):'';
-  if(!db.recs.length){$('#res').innerHTML='<div class="list"><div class="empty">ยังไม่มีบันทึก<br>แตะ "เพิ่ม" เพื่อบันทึกรายการแรก หรือโหลดข้อมูลตั้งต้นปี 2569</div><div class="btns" style="padding:0 14px 16px"><button class="btn pri" id="goimp">โหลดข้อมูลตั้งต้นปี 2569</button></div></div>';$('#goimp').onclick=function(){var rows=seedRows();if(rows){addRows(rows,true);save();renderList()}else go('more')};return}
+  if(!db.recs.length){$('#res').innerHTML='<div class="list"><div class="empty">ยังไม่มีบันทึก<br>แตะ "เพิ่ม" เพื่อบันทึกรายการแรก หรือโหลดข้อมูลตั้งต้นปี 2569</div><div class="btns" style="padding:0 14px 16px"><button class="btn pri" id="goimp">โหลดข้อมูลตั้งต้นปี 2569</button></div></div>';$('#goimp').onclick=function(){var rows=seedRows();if(rows){addRows(rows,true);saveAndSync();renderList()}else go('more')};return}
   if(!all.length){$('#res').innerHTML='<div class="list"><div class="empty">ไม่พบรายการที่ตรงกับเงื่อนไข</div></div>';return}
   $('#res').innerHTML='<div class="list">'+show.map(function(r){
     return '<button class="row" data-id="'+r.id+'"><div class="r1"><b>'+hl(r.trade,flt.trade)+'</b>'+badge(r)+'</div>'+
@@ -317,7 +434,7 @@ function openSheet(id){
   $('#s_dup').onclick=function(){var c={};F.forEach(function(k){c[k]=r[k]});c.date=today();c.res='';c.labdate='';c.id=0;go('form',c)};
   var dt=null,d=$('#s_del');
   d.onclick=function(){
-    if(dt){clearTimeout(dt);db.recs=db.recs.filter(function(x){return x.id!==id});save();closeSheet();draw();toast('ลบแล้ว');return}
+    if(dt){clearTimeout(dt);db.recs=db.recs.filter(function(x){return x.id!==id});delete db.dirty[r.uid];db.tomb.push({uid:r.uid,upd:Date.now()});saveAndSync();closeSheet();draw();toast('ลบแล้ว');return}
     d.textContent='แตะอีกครั้งเพื่อยืนยันการลบ';dt=setTimeout(function(){dt=null;d.textContent='ลบรายการนี้'},3000);
   };
 }
@@ -374,9 +491,9 @@ $('#fsave').onclick=function(){
   var g=function(k){return $('#f_'+k).value.trim()};
   if(!g('trade')||!g('date')){$('#ferr').textContent='กรอกวันที่และชื่อการค้าก่อนบันทึก';return}
   var o={g:form.g,date:g('date'),trade:g('trade'),common:g('common'),maker:g('maker'),importer:g('importer'),type:form.type,batch:g('batch'),qty:g('qty'),color:g('color'),ph:g('ph'),dens:g('dens'),dil:form.dil,ai:g('ai'),labdate:g('labdate'),res:form.res,insp:g('insp'),note:g('note')};
-  if(editing){var r=byId(editing);F.forEach(function(k){r[k]=o[k]})}
-  else{o.id=db.next++;db.recs.push(o)}
-  save();flt.lim=50;go('list');toast('บันทึกแล้ว');
+  if(editing){var r=byId(editing);F.forEach(function(k){r[k]=o[k]});r.upd=Date.now();db.dirty[r.uid]=1}
+  else{o.id=db.next++;o.uid=newUid();o.upd=Date.now();db.dirty[o.uid]=1;db.recs.push(o)}
+  saveAndSync();flt.lim=50;go('list');toast('บันทึกแล้ว');
 };
 
 /* ---------- summary ---------- */
@@ -490,16 +607,24 @@ function download(blob,name){var a=document.createElement('a');a.href=URL.create
 var expM='';
 function seedRows(){try{return JSON.parse($('#seed').textContent).rows}catch(e){return null}}
 function offerImport(rows){
-  var keys={};db.recs.forEach(function(r){keys[dupKey(r)]=1});
-  var inc=fromRows(rows),nw=inc.filter(function(r){return !keys[dupKey(r)]});
+  var keys={},have={};db.recs.forEach(function(r){keys[dupKey(r)]=1;have[r.uid]=1});
+  var inc=fromRows(rows),nw=inc.filter(function(r){return !keys[dupKey(r)]&&!(r.uid&&have[r.uid])});
   pend={rows:rows,nw:nw};
-  $('#impinfo').innerHTML='<div class="hint">พบ '+inc.length+' รายการ (ใหม่ '+nw.length+', ซ้ำกับที่มีอยู่ '+(inc.length-nw.length)+')</div><div class="btns" style="margin-top:8px"><button class="btn pri" id="i1">เพิ่มเฉพาะที่ยังไม่มี</button><button class="btn danger" id="i2">แทนที่ทั้งหมด</button></div>';
-  $('#i1').onclick=function(){pend.nw.forEach(function(r){r.id=db.next++;db.recs.push(r)});save();toast('นำเข้า '+pend.nw.length+' รายการ');renderMore()};
-  var d2=null;$('#i2').onclick=function(){var b=this;if(d2){addRows(pend.rows,true);save();toast('แทนที่ข้อมูลแล้ว');renderMore();return}b.textContent='แตะอีกครั้งเพื่อยืนยัน';d2=setTimeout(function(){d2=null;b.textContent='แทนที่ทั้งหมด'},3000)};
+  $('#impinfo').innerHTML='<div class="hint">พบ '+inc.length+' รายการ (ใหม่ '+nw.length+', ซ้ำกับที่มีอยู่ '+(inc.length-nw.length)+')</div><div class="btns" style="margin-top:8px"><button class="btn pri" id="i1">เพิ่มเฉพาะที่ยังไม่มี</button>'+(syncUrl()?'':'<button class="btn danger" id="i2">แทนที่ทั้งหมด</button>')+'</div>';
+  $('#i1').onclick=function(){
+    var taken={};db.recs.forEach(function(r){taken[r.uid]=1});
+    pend.nw.forEach(function(r){regRec(r,taken);r.id=db.next++;db.recs.push(r);db.dirty[r.uid]=1});
+    saveAndSync();toast('นำเข้า '+pend.nw.length+' รายการ');renderMore()};
+  var b2=$('#i2');if(b2){var d2=null;b2.onclick=function(){var b=this;if(d2){addRows(pend.rows,true);saveAndSync();toast('แทนที่ข้อมูลแล้ว');renderMore();return}b.textContent='แตะอีกครั้งเพื่อยืนยัน';d2=setTimeout(function(){d2=null;b.textContent='แทนที่ทั้งหมด'},3000)}}
 }
 function renderMore(){
   var ms=months().reverse();
   app.innerHTML=
+   '<div class="panel"><h2>ซิงก์ข้อมูลร่วมกัน (Google Sheets)</h2><div class="hint" id="synstat"></div>'+
+   '<label class="f">ลิงก์ของสคริปต์ (Web app URL)<input id="cfg_url" autocomplete="off" autocapitalize="off" spellcheck="false" value="'+esc(syncUrl())+'"></label>'+
+   '<label class="f">รหัสร่วม (ใส่เมื่อมีการตั้งรหัสไว้)<input id="cfg_code" autocomplete="off" autocapitalize="off" spellcheck="false" value="'+esc(cfg.code||'')+'"></label>'+
+   '<div class="btns"><button class="btn pri" id="cfg_save">บันทึกและซิงก์</button><button class="btn" id="cfg_now">ซิงก์ตอนนี้</button></div>'+
+   '<div class="hint">ข้อมูลที่เพิ่ม แก้ไข หรือลบ จะถูกส่งไปที่ชีตกลางและดึงมาให้ทุกเครื่องอัตโนมัติ ถ้าไม่มีอินเทอร์เน็ต แอปจะเก็บไว้ก่อนแล้วส่งเมื่อกลับมาออนไลน์</div></div>'+
    '<div class="panel"><h2>ส่งออก Excel</h2><label class="f">ช่วงข้อมูล<select id="em"><option value="">ทั้งหมด ('+db.recs.length+' รายการ)</option>'+ms.map(function(m){return '<option value="'+m+'"'+(expM===m?' selected':'')+'>'+ymLabel(m)+'</option>'}).join('')+'</select></label>'+
    '<div class="btns"><button class="btn pri" id="xl" '+(db.recs.length?'':'disabled')+'>ดาวน์โหลดไฟล์ Excel (.xlsx)</button></div>'+
    '<div class="hint">ได้ไฟล์ที่แยกชีตตามเดือนและชุด (A)/(B) แบบเดียวกับไฟล์เดิม พร้อมชีตสรุปรายเดือน</div></div>'+
@@ -510,10 +635,13 @@ function renderMore(){
    '<div id="impinfo"></div></div>'+
    '<div class="panel"><h2>ข้อมูลในเครื่อง</h2><div>มีบันทึก '+db.recs.length+' รายการ</div>'+
    '<div class="hint">ข้อมูลที่เพิ่มหรือแก้ไขจะเก็บไว้ในเบราว์เซอร์ของเครื่องนี้เท่านั้น ไม่ซิงก์ไปเครื่องอื่น และไม่ได้ส่งไปที่ไหน ถ้าล้างข้อมูลเบราว์เซอร์หรือเปลี่ยนเครื่อง ข้อมูลที่เพิ่มเองจะหาย ควรกดสำรองไว้เป็นระยะ'+(stored?'':' (ตอนนี้เบราว์เซอร์ไม่อนุญาตให้บันทึกถาวร)')+'</div>'+
-   '<div class="btns"><button class="btn danger" id="clr">ล้างข้อมูลทั้งหมด</button></div></div>';
+   ''+(syncUrl()?'<div class="hint">การล้างจะล้างเฉพาะในเครื่องนี้ ข้อมูลในชีตกลางไม่ถูกลบ และจะถูกดึงกลับมาตอนซิงก์</div>':'')+'<div class="btns"><button class="btn danger" id="clr">ล้างข้อมูลทั้งหมด</button></div></div>';
+  $('#cfg_save').onclick=function(){cfg.url=$('#cfg_url').value.trim();cfg.code=$('#cfg_code').value.trim();saveCfg();db.since=0;syncState='idle';syncMsg='';save();sync()};
+  $('#cfg_now').onclick=function(){cfg.url=$('#cfg_url').value.trim();cfg.code=$('#cfg_code').value.trim();saveCfg();sync()};
+  setSyn();
   $('#em').onchange=function(){expM=this.value};
   $('#xl').onclick=function(){download(buildXlsx(expM),'FM-QC-04'+(expM?'_'+expM:'')+'.xlsx');toast('กำลังดาวน์โหลดไฟล์')};
-  $('#bk').onclick=function(){var o={format:'qc-fm04',fields:F,rows:db.recs.map(function(r){return F.map(function(k){return r[k]})})};
+  $('#bk').onclick=function(){var o={format:'qc-fm04',fields:F.concat(['uid','upd']),rows:db.recs.map(function(r){return F.map(function(k){return r[k]}).concat([r.uid,r.upd])})};
     download(new Blob([JSON.stringify(o)],{type:'application/json'}),'qc-fm04-backup-'+today()+'.json');toast('กำลังดาวน์โหลดไฟล์')};
   $('#imp').onchange=function(){
     var f=this.files[0];if(!f)return;var fr=new FileReader();
@@ -523,13 +651,19 @@ function renderMore(){
     };fr.readAsText(f);
   };
   var sb=$('#seedbtn');if(sb)sb.onclick=function(){offerImport(seedRows())};
-  var ct=null;$('#clr').onclick=function(){var b=this;if(ct){db={recs:[],next:1};save();toast('ล้างข้อมูลแล้ว');renderMore();return}b.textContent='แตะอีกครั้งเพื่อยืนยันการล้าง';ct=setTimeout(function(){ct=null;b.textContent='ล้างข้อมูลทั้งหมด'},3000)};
+  var ct=null;$('#clr').onclick=function(){var b=this;if(ct){db=emptyDb();saveAndSync();toast('ล้างข้อมูลในเครื่องแล้ว');renderMore();return}b.textContent='แตะอีกครั้งเพื่อยืนยันการล้าง';ct=setTimeout(function(){ct=null;b.textContent='ล้างข้อมูลทั้งหมด'},3000)};
 }
 
 /* ---------- start ---------- */
 function start(){
   if(!load()){var rows=seedRows();if(rows){addRows(rows,true);save()}}
   go('list');
+  $('#syn').onclick=function(){if(!syncUrl()||syncState==='auth')go('more');else sync()};
+  setSyn();
+  window.addEventListener('online',function(){sync()});
+  document.addEventListener('visibilitychange',function(){if(!document.hidden)sync()});
+  setInterval(function(){if(!document.hidden)sync()},60000);
+  sync();
 }
 start();
 })();
