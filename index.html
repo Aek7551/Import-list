@@ -1,0 +1,433 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="บันทึกตรวจสอบ">
+<style>body{margin:0}</style>
+<title>บันทึกตรวจสอบ FM-QC-04</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;700&family=IBM+Plex+Mono:wght@500;600&display=swap">
+<style>
+/* Layout: sticky header, one scrolling column per tab, bottom tab bar (action bar replaces it in the form) */
+:root{
+  --bg:#f3f5f4; --surface:#ffffff; --fg:#14211d; --muted:#5b6b66; --line:#d5ddda;
+  --accent:#0f6b57; --accent-fg:#ffffff; --accent-soft:#dcefe9;
+  --ok:#14804a; --ok-soft:#d8f1e2; --bad:#c0262d; --bad-soft:#fbe0e1; --wait:#8a5a00; --wait-soft:#fff0c9; --mute-soft:#e8ecea;
+  --font:'Noto Sans Thai',system-ui,sans-serif; --mono:'IBM Plex Mono',ui-monospace,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0e1513; --surface:#17211e; --fg:#e8f0ed; --muted:#9bada7; --line:#2b3a36;
+  --accent:#3fc1a2; --accent-fg:#06211a; --accent-soft:#183a32;
+  --ok:#52d38b; --ok-soft:#14382a; --bad:#ff7b80; --bad-soft:#40181b; --wait:#f1c452; --wait-soft:#3a3116; --mute-soft:#24312d; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0e1513; --surface:#17211e; --fg:#e8f0ed; --muted:#9bada7; --line:#2b3a36;
+  --accent:#3fc1a2; --accent-fg:#06211a; --accent-soft:#183a32;
+  --ok:#52d38b; --ok-soft:#14382a; --bad:#ff7b80; --bad-soft:#40181b; --wait:#f1c452; --wait-soft:#3a3116; --mute-soft:#24312d; color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font);font-size:16px;line-height:1.5;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 110px}
+header{position:sticky;top:0;z-index:4;background:var(--bg);padding:12px 0 8px;display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+header h1{font-size:19px;margin:0}
+header span{font-size:12px;color:var(--muted)}
+main{max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+header{max-width:560px;margin:0 auto}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:12px;min-width:0}
+h2{font-size:14px;margin:0;color:var(--muted);font-weight:500;letter-spacing:.02em}
+input,select{width:100%;min-width:0;height:48px;font:500 17px var(--font);color:var(--fg);background:var(--bg);border:1.5px solid var(--line);border-radius:12px;padding:0 12px}
+input[type=date]{text-align:left}
+input:focus,select:focus,button:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--muted)}
+.sel3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.sel3 select{font-size:14px;padding:0 8px;height:44px}
+.cnt{font-size:13px;color:var(--muted)}
+.list{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.row{display:block;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:12px 14px;font:inherit;color:inherit;cursor:pointer}
+.row:first-child{border-top:0}
+.row .r1{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.row b{font-weight:700;overflow-wrap:anywhere}
+.row .r2{font-size:14px;color:var(--muted);overflow-wrap:anywhere}
+.row .r3{font-size:13px;color:var(--muted);display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:2px}
+.badge{flex:none;font-size:12px;font-weight:700;border-radius:999px;padding:2px 10px;white-space:nowrap}
+.badge.ok{background:var(--ok-soft);color:var(--ok)} .badge.bad{background:var(--bad-soft);color:var(--bad)}
+.badge.wait{background:var(--wait-soft);color:var(--wait)} .badge.mute{background:var(--mute-soft);color:var(--muted)}
+.chip{font-size:12px;border:1px solid var(--line);border-radius:6px;padding:0 6px;color:var(--fg)}
+.mono{font-family:var(--mono)}
+.btn{min-height:48px;border:1.5px solid var(--line);background:var(--bg);color:var(--fg);border-radius:12px;font:inherit;font-weight:500;cursor:pointer;padding:0 14px;flex:1}
+.btn.pri{background:var(--accent);color:var(--accent-fg);border-color:var(--accent);font-weight:700}
+.btn.danger{color:var(--bad);border-color:var(--bad);font-weight:700}
+.btn:disabled{opacity:.4}
+.btns{display:flex;gap:8px}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{flex:1 1 auto;min-height:44px;border:1.5px solid var(--line);background:var(--bg);color:var(--fg);border-radius:12px;font:inherit;font-weight:500;font-size:15px;padding:0 10px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-fg);border-color:var(--accent);font-weight:700}
+.seg.res button[data-v="pass"][aria-pressed="true"]{background:var(--ok);border-color:var(--ok);color:#fff}
+.seg.res button[data-v="fail"][aria-pressed="true"]{background:var(--bad);border-color:var(--bad);color:#fff}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.err{color:var(--bad);font-size:13px}
+nav,.actbar{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--surface);border-top:1px solid var(--line);
+  padding:6px max(16px,env(safe-area-inset-left,0px)) calc(6px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+nav .in,.actbar .in{max-width:560px;margin:0 auto;display:flex;gap:6px}
+nav button{flex:1;min-height:50px;border:0;background:none;color:var(--muted);font:500 14px var(--font);border-radius:12px;cursor:pointer}
+nav button[aria-current="page"]{color:var(--accent);background:var(--accent-soft);font-weight:700}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--muted);font-weight:500;font-size:12px}
+tr.tot td{font-weight:700;border-bottom:0}
+.scroll{overflow-x:auto}
+.big{font:600 34px var(--mono)}
+.sheetbg{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--surface);width:100%;max-width:560px;max-height:88%;overflow:auto;border-radius:18px 18px 0 0;padding:16px max(16px,env(safe-area-inset-left,0px)) calc(16px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:12px}
+.sheet dl{display:grid;grid-template-columns:110px 1fr;gap:6px 10px;margin:0;font-size:15px}
+.sheet dt{color:var(--muted)} .sheet dd{margin:0;overflow-wrap:anywhere}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom,0px));background:var(--fg);color:var(--bg);padding:8px 16px;border-radius:999px;font-size:14px;z-index:30;max-width:90%}
+.hint{font-size:13px;color:var(--muted)}
+.empty{padding:28px 14px;text-align:center;color:var(--muted)}
+</style>
+
+<header><h1>บันทึกตรวจสอบ</h1><span>FM-QC-04 Rev.00</span></header>
+<main id="app"></main>
+<nav id="tabs"><div class="in">
+  <button data-tab="list">รายการ</button>
+  <button data-tab="new">เพิ่ม</button>
+  <button data-tab="sum">สรุป</button>
+  <button data-tab="more">เพิ่มเติม</button>
+</div></nav>
+<div class="actbar" id="act" hidden><div class="in">
+  <button class="btn" id="fcancel" type="button">ยกเลิก</button>
+  <button class="btn pri" id="fsave" type="button">บันทึก</button>
+</div></div>
+<div id="toast" class="toast" hidden></div>
+
+<script>
+(function(){
+'use strict';
+var F=['g','date','trade','common','maker','importer','type','batch','qty','color','ph','dens','dil','ai','labdate','res','insp','note'];
+var TYPES={1:'วัตถุดิบเชิงเดี่ยว',2:'สินค้าสำเร็จรูป (BULK)',3:'สินค้าสำเร็จรูป (FG)',4:'สินค้าในกระบวนการปั่นผสม',5:'สินค้าอื่นๆ'};
+var TS={1:'วัตถุดิบ',2:'BULK',3:'FG',4:'ปั่นผสม',5:'อื่นๆ'};
+var MTH=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+var KEY='qc-fm04-v1';
+var db={recs:[],next:1}, stored=true;
+var $=function(s,r){return (r||document).querySelector(s)};
+var $$=function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s))};
+var app=$('#app');
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function pad(n){return n<10?'0'+n:''+n}
+function today(){var d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
+function dshow(iso){if(!iso)return '';var p=iso.split('-');return p[2]+'/'+p[1]+'/'+pad((+p[0]+543)%100)}
+function ymLabel(s){var p=s.split('-');return MTH[+p[1]-1]+' '+pad((+p[0]+543)%100)}
+function ymOf(r){return (r.date||'').slice(0,7)}
+function toast(t){var e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(function(){e.hidden=true},2200)}
+
+/* ---------- storage ---------- */
+function load(){try{var s=localStorage.getItem(KEY);if(s){var o=JSON.parse(s);if(o&&o.recs){db=o;return true}}}catch(e){stored=false}return false}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){stored=false;toast('บันทึกลงเครื่องไม่ได้')}}
+function fromRows(rows){return rows.map(function(a){var o={};F.forEach(function(k,i){o[k]=a[i]==null?'':a[i]});o.type=+o.type||2;return o})}
+function addRows(rows,replace){
+  var recs=fromRows(rows);
+  if(replace){db={recs:[],next:1}}
+  recs.forEach(function(r){r.id=db.next++;db.recs.push(r)});
+}
+function dupKey(r){return [r.date,r.trade,r.batch,r.note].join('|')}
+
+/* ---------- helpers ---------- */
+/* รอผล = หมายเหตุมีคำว่า "คำขอส่งวิเคราะห์" แต่ยังไม่มีเลขที่คำขอ */
+function statusKey(r){var n=r.note||'';
+  if(/คำขอส่งวิเคราะห์/.test(n)&&!/คำขอส่งวิเคราะห์\s*[A-Za-z]*\s*\d/.test(n))return 'wait';
+  if(r.res==='pass')return 'pass';if(r.res==='fail')return 'fail';
+  if(/ไม่ส่งวิเคราะห์/.test(n))return 'skip';return 'none'}
+var SMAP={pass:['ผ่าน','ok'],fail:['ไม่ผ่าน','bad'],skip:['ไม่ส่งวิเคราะห์','mute'],wait:['รอผล','wait'],none:['ยังไม่ระบุผล','mute']};
+function badge(r){var s=SMAP[statusKey(r)];return '<span class="badge '+s[1]+'">'+s[0]+'</span>'}
+function uniq(k){var m={};db.recs.forEach(function(r){var v=(r[k]||'').trim();if(v)m[v]=(m[v]||0)+1});return Object.keys(m).sort(function(a,b){return m[b]-m[a]})}
+function months(){var m={};db.recs.forEach(function(r){if(r.date)m[ymOf(r)]=1});return Object.keys(m).sort()}
+function sortedRecs(){return db.recs.slice().sort(function(a,b){return a.date<b.date?1:a.date>b.date?-1:b.id-a.id})}
+function byId(id){for(var i=0;i<db.recs.length;i++)if(db.recs[i].id===id)return db.recs[i]}
+
+/* ---------- navigation ---------- */
+var view='list',flt={q:'',m:'',t:'',s:'',lim:50},sumM='',sumG='',editing=null,form=null,pend=null;
+function go(v,arg){
+  view=v; closeSheet(); window.scrollTo(0,0);
+  $$('#tabs button').forEach(function(b){var on=b.dataset.tab===(v==='form'?'new':v);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
+  $('#tabs').hidden=(v==='form'); $('#act').hidden=(v!=='form');
+  if(v==='list')renderList(); else if(v==='sum')renderSum(); else if(v==='more')renderMore(); else if(v==='new'||v==='form')renderForm(arg);
+}
+$$('#tabs button').forEach(function(b){b.onclick=function(){go(b.dataset.tab==='new'?'form':b.dataset.tab)}});
+
+/* ---------- list ---------- */
+function renderList(){
+  var ms=months().reverse();
+  app.innerHTML='<div class="panel">'+
+   '<input id="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="ค้นหา ชื่อสินค้า / Batch / หมายเหตุ" value="'+esc(flt.q)+'">'+
+   '<div class="sel3">'+
+   '<select id="fm"><option value="">ทุกเดือน</option>'+ms.map(function(m){return '<option value="'+m+'"'+(flt.m===m?' selected':'')+'>'+ymLabel(m)+'</option>'}).join('')+'</select>'+
+   '<select id="ft"><option value="">ทุกประเภท</option>'+[1,2,3,4,5].map(function(t){return '<option value="'+t+'"'+(flt.t==String(t)?' selected':'')+'>'+TS[t]+'</option>'}).join('')+'</select>'+
+   '<select id="fs"><option value="">ทุกผล</option>'+['pass','fail','wait','skip','none'].map(function(k){return '<option value="'+k+'"'+(flt.s===k?' selected':'')+'>'+SMAP[k][0]+'</option>'}).join('')+'</select>'+
+   '</div></div><div class="cnt" id="cnt"></div><div id="res"></div>';
+  $('#q').oninput=function(){flt.q=this.value;flt.lim=50;draw()};
+  $('#fm').onchange=function(){flt.m=this.value;flt.lim=50;draw()};
+  $('#ft').onchange=function(){flt.t=this.value;flt.lim=50;draw()};
+  $('#fs').onchange=function(){flt.s=this.value;flt.lim=50;draw()};
+  draw();
+}
+function match(r){
+  if(flt.m&&ymOf(r)!==flt.m)return false;
+  if(flt.t&&String(r.type)!==flt.t)return false;
+  if(flt.s&&statusKey(r)!==flt.s)return false;
+  if(flt.q){var h=[r.trade,r.common,r.batch,r.note,r.maker,r.importer].join(' ').toLowerCase();
+    return flt.q.toLowerCase().split(/\s+/).filter(Boolean).every(function(w){return h.indexOf(w)>-1})}
+  return true;
+}
+function draw(){
+  var all=sortedRecs().filter(match), show=all.slice(0,flt.lim);
+  $('#cnt').textContent=db.recs.length?('พบ '+all.length+' จาก '+db.recs.length+' รายการ'):'';
+  if(!db.recs.length){$('#res').innerHTML='<div class="list"><div class="empty">ยังไม่มีบันทึก<br>แตะ "เพิ่ม" เพื่อบันทึกรายการแรก หรือนำเข้าข้อมูลเดิมจากไฟล์ qc-data-2569.json</div><div class="btns" style="padding:0 14px 16px"><button class="btn pri" id="goimp">นำเข้าข้อมูลเดิม</button></div></div>';$('#goimp').onclick=function(){go('more')};return}
+  if(!all.length){$('#res').innerHTML='<div class="list"><div class="empty">ไม่พบรายการที่ตรงกับเงื่อนไข</div></div>';return}
+  $('#res').innerHTML='<div class="list">'+show.map(function(r){
+    return '<button class="row" data-id="'+r.id+'"><div class="r1"><b>'+esc(r.trade)+'</b>'+badge(r)+'</div>'+
+      (r.common?'<div class="r2">'+esc(r.common)+'</div>':'')+
+      '<div class="r3"><span class="mono">'+dshow(r.date)+'</span><span class="chip">'+TS[r.type]+'</span>'+(r.batch?'<span>Batch '+esc(r.batch)+'</span>':'')+(r.qty?'<span>'+esc(r.qty)+'</span>':'')+'</div></button>'}).join('')+'</div>'+
+    (all.length>show.length?'<div class="btns" style="margin-top:12px"><button class="btn" id="more">แสดงเพิ่ม ('+(all.length-show.length)+')</button></div>':'');
+  $$('#res .row').forEach(function(b){b.onclick=function(){openSheet(+b.dataset.id)}});
+  var mb=$('#more');if(mb)mb.onclick=function(){flt.lim+=50;draw()};
+}
+
+/* ---------- detail sheet ---------- */
+function closeSheet(){var s=$('.sheetbg');if(s)s.remove()}
+function openSheet(id){
+  var r=byId(id);if(!r)return;
+  var rows=[['วันที่',dshow(r.date)],['ชื่อการค้า',r.trade],['ชื่อสามัญ',r.common],['ผู้ผลิต',r.maker],['ผู้นำเข้า',r.importer],['ประเภท',TYPES[r.type]],['Batch No.',r.batch],['จำนวน',r.qty],['สี',r.color],['pH',r.ph],['Density (g/cm³, W/L)',r.dens],
+    ['Dilution',r.dil==='pass'?'ผ่าน':r.dil==='fail'?'ไม่ผ่าน':''],['%Ai / ผลวิเคราะห์',r.ai],['วันผลแลปออก',dshow(r.labdate)],['ผลการตรวจสอบ',SMAP[statusKey(r)][0]],['ผู้ตรวจสอบ',r.insp],['หมายเหตุ',r.note],['ชุด',r.g]];
+  var bg=document.createElement('div');bg.className='sheetbg';
+  bg.innerHTML='<div class="sheet"><dl>'+rows.filter(function(x){return x[1]}).map(function(x){return '<dt>'+x[0]+'</dt><dd>'+esc(x[1])+'</dd>'}).join('')+'</dl>'+
+   '<div class="btns"><button class="btn pri" id="s_edit">แก้ไข</button><button class="btn" id="s_dup">ทำซ้ำ</button></div>'+
+   '<div class="btns"><button class="btn danger" id="s_del">ลบรายการนี้</button><button class="btn" id="s_close">ปิด</button></div></div>';
+  document.body.appendChild(bg);
+  bg.onclick=function(e){if(e.target===bg)closeSheet()};
+  $('#s_close').onclick=closeSheet;
+  $('#s_edit').onclick=function(){go('form',r)};
+  $('#s_dup').onclick=function(){var c={};F.forEach(function(k){c[k]=r[k]});c.date=today();c.res='';c.labdate='';c.id=0;go('form',c)};
+  var dt=null,d=$('#s_del');
+  d.onclick=function(){
+    if(dt){clearTimeout(dt);db.recs=db.recs.filter(function(x){return x.id!==id});save();closeSheet();draw();toast('ลบแล้ว');return}
+    d.textContent='แตะอีกครั้งเพื่อยืนยันการลบ';dt=setTimeout(function(){dt=null;d.textContent='ลบรายการนี้'},3000);
+  };
+}
+
+/* ---------- form ---------- */
+function chips(name,opts,val,cls){return '<div class="seg '+(cls||'')+'" data-name="'+name+'">'+opts.map(function(o){return '<button type="button" data-v="'+o[0]+'" aria-pressed="'+(String(val)===String(o[0]))+'">'+o[1]+'</button>'}).join('')+'</div>'}
+function dl(id,k){return '<datalist id="'+id+'">'+uniq(k).slice(0,300).map(function(v){return '<option value="'+esc(v)+'">'}).join('')+'</datalist>'}
+function fld(id,label,val,extra){return '<label class="f">'+label+'<input class="fld" id="f_'+id+'" autocomplete="off" enterkeyhint="next" value="'+esc(val)+'" '+(extra||'')+'></label>'}
+function renderForm(rec){
+  editing=rec&&rec.id?rec.id:null;
+  var r=rec||{g:'A',date:today(),type:2,dil:'',res:'',trade:'',common:'',maker:'',importer:'',batch:'',qty:'',color:'',ph:'',dens:'',ai:'',labdate:'',insp:'',note:''};
+  form={type:r.type,dil:r.dil||'',res:r.res||'',g:r.g||'A'};
+  app.innerHTML=
+   '<h2 style="margin-top:4px">'+(editing?'แก้ไขบันทึก':'เพิ่มบันทึกใหม่')+'</h2>'+
+   '<div class="panel"><label class="f">วันที่<input class="fld" id="f_date" type="date" value="'+esc(r.date)+'"></label>'+
+   fld('trade','ชื่อการค้า *',r.trade,'list="dl_trade"')+
+   fld('common','ชื่อสามัญ',r.common,'list="dl_common"')+
+   fld('maker','ผู้ผลิต',r.maker,'list="dl_maker"')+
+   fld('importer','ผู้นำเข้า',r.importer,'list="dl_importer"')+
+   '<label class="f">ประเภท'+chips('type',[[1,'วัตถุดิบเชิงเดี่ยว'],[2,'BULK'],[3,'FG'],[4,'ปั่นผสม'],[5,'อื่นๆ']],form.type)+'</label>'+
+   fld('batch','Batch No.',r.batch)+
+   fld('qty','จำนวน (เช่น 1,600 L. หรือ 1,000 kgs.)',r.qty)+'</div>'+
+   '<div class="panel"><h2>ผลการตรวจสอบ</h2>'+
+   fld('color','สี',r.color,'list="dl_color"')+
+   '<div class="two">'+fld('ph','pH',r.ph,'inputmode="decimal"')+fld('dens','Density (g/cm³, W/L)',r.dens,'inputmode="decimal"')+'</div>'+
+   '<label class="f">Dilution'+chips('dil',[['','ไม่ระบุ'],['pass','ผ่าน'],['fail','ไม่ผ่าน']],form.dil)+'</label>'+
+   fld('ai','%Ai / ผลวิเคราะห์',r.ai)+
+   '<label class="f">วันผลแลปออก<input class="fld" id="f_labdate" type="date" value="'+esc(r.labdate)+'"></label>'+
+   '<label class="f">ผลการตรวจสอบ'+chips('res',[['','ยังไม่ระบุ'],['pass','ผ่าน'],['fail','ไม่ผ่าน']],form.res,'res')+'</label>'+
+   fld('insp','ผู้ตรวจสอบ',r.insp,'list="dl_insp"')+'</div>'+
+   '<div class="panel">'+fld('note','หมายเหตุ',r.note)+
+   '<div class="btns"><button class="btn" type="button" id="req" style="font-size:14px">ใส่ "คำขอส่งวิเคราะห์" (รอผล)</button><button class="btn" type="button" id="skip" style="font-size:14px">ใส่ "ไม่ส่งวิเคราะห์"</button></div>'+
+   '<div class="hint">ถ้าหมายเหตุมีคำว่า "คำขอส่งวิเคราะห์" แต่ยังไม่มีเลขที่คำขอ รายการจะแสดงเป็น "รอผล" เมื่อได้เลขที่แล้วให้พิมพ์ต่อท้าย เช่น "คำขอส่งวิเคราะห์ 123-69"</div>'+
+   '<label class="f">ชุดบันทึก'+chips('g',[['A','A'],['B','B']],form.g)+'</label>'+
+   '<div class="err" id="ferr"></div></div>'+
+   dl('dl_trade','trade')+dl('dl_common','common')+dl('dl_maker','maker')+dl('dl_importer','importer')+dl('dl_color','color')+dl('dl_insp','insp');
+  $$('.seg').forEach(function(sg){sg.onclick=function(e){var b=e.target.closest('button');if(!b)return;form[sg.dataset.name]=sg.dataset.name==='type'?+b.dataset.v:b.dataset.v;$$('button',sg).forEach(function(x){x.setAttribute('aria-pressed',x===b)})}});
+  $('#req').onclick=function(){var n=$('#f_note');if(!/คำขอส่งวิเคราะห์/.test(n.value))n.value=(n.value?n.value+' ':'')+'คำขอส่งวิเคราะห์'};
+  $('#skip').onclick=function(){var n=$('#f_note');if(!/ไม่ส่งวิเคราะห์/.test(n.value))n.value=(n.value?n.value+' ':'')+'ไม่ส่งวิเคราะห์'};
+  $('#f_trade').onchange=function(){
+    if(editing)return;var t=this.value.trim().toLowerCase();if(!t)return;
+    var m=sortedRecs().filter(function(x){return (x.trade||'').trim().toLowerCase()===t})[0];if(!m)return;
+    ['common','maker','importer'].forEach(function(k){var e=$('#f_'+k);if(!e.value)e.value=m[k]||''});
+    form.type=m.type;$$('.seg[data-name=type] button').forEach(function(x){x.setAttribute('aria-pressed',x.dataset.v==String(m.type))});
+  };
+  app.onkeydown=function(e){
+    if(e.key!=='Enter'||!e.target.classList||!e.target.classList.contains('fld'))return;
+    e.preventDefault();var l=$$('.fld'),i=l.indexOf(e.target);
+    if(i<l.length-1)l[i+1].focus();else e.target.blur();
+  };
+}
+$('#fcancel').onclick=function(){go('list')};
+$('#fsave').onclick=function(){
+  var g=function(k){return $('#f_'+k).value.trim()};
+  if(!g('trade')||!g('date')){$('#ferr').textContent='กรอกวันที่และชื่อการค้าก่อนบันทึก';return}
+  var o={g:form.g,date:g('date'),trade:g('trade'),common:g('common'),maker:g('maker'),importer:g('importer'),type:form.type,batch:g('batch'),qty:g('qty'),color:g('color'),ph:g('ph'),dens:g('dens'),dil:form.dil,ai:g('ai'),labdate:g('labdate'),res:form.res,insp:g('insp'),note:g('note')};
+  if(editing){var r=byId(editing);F.forEach(function(k){r[k]=o[k]})}
+  else{o.id=db.next++;db.recs.push(o)}
+  save();flt.lim=50;go('list');toast('บันทึกแล้ว');
+};
+
+/* ---------- summary ---------- */
+function renderSum(){
+  var ms=months();
+  var rs=db.recs.filter(function(r){return (!sumM||ymOf(r)===sumM)&&(!sumG||r.g===sumG)});
+  var has5=db.recs.some(function(r){return r.type===5}), tl=has5?[1,2,3,4,5]:[1,2,3,4];
+  var c={};tl.forEach(function(t){c[t]={n:0,pass:0,fail:0,wait:0,skip:0,none:0}});
+  rs.forEach(function(r){var x=c[r.type]||c[2];x.n++;x[statusKey(r)]++});
+  var tot={n:0,pass:0,fail:0,wait:0,skip:0,none:0};tl.forEach(function(t){for(var k in tot)tot[k]+=c[t][k]});
+  var html='<div class="panel"><div class="two"><label class="f">เดือน<select id="sm"><option value="">ทั้งหมด</option>'+ms.slice().reverse().map(function(m){return '<option value="'+m+'"'+(sumM===m?' selected':'')+'>'+ymLabel(m)+'</option>'}).join('')+'</select></label>'+
+   '<label class="f">ชุดบันทึก<select id="sg"><option value="">A + B</option><option value="A"'+(sumG==='A'?' selected':'')+'>เฉพาะ A</option><option value="B"'+(sumG==='B'?' selected':'')+'>เฉพาะ B</option></select></label></div>'+
+   '<div><div class="hint">รวมทั้งหมด</div><div class="big">'+tot.n+'</div></div>'+
+   '<div class="scroll"><table><tr><th>ประเภท</th><th>รายการ</th><th>ผ่าน</th><th>ไม่ผ่าน</th><th>รอผล</th><th>ไม่ส่ง</th><th>ไม่ระบุ</th></tr>'+
+   tl.map(function(t){var x=c[t];return '<tr><td>'+TYPES[t]+'</td><td>'+x.n+'</td><td>'+x.pass+'</td><td>'+x.fail+'</td><td>'+x.wait+'</td><td>'+x.skip+'</td><td>'+x.none+'</td></tr>'}).join('')+
+   '<tr class="tot"><td>รวม</td><td>'+tot.n+'</td><td>'+tot.pass+'</td><td>'+tot.fail+'</td><td>'+tot.wait+'</td><td>'+tot.skip+'</td><td>'+tot.none+'</td></tr></table></div></div>';
+  var rg=db.recs.filter(function(r){return !sumG||r.g===sumG}), mc={};
+  ms.forEach(function(m){mc[m]=[0,0,0,0,0,0]});
+  rg.forEach(function(r){var a=mc[ymOf(r)];if(!a)return;a[r.type-1]++;a[5]++});
+  var cs=[0,0,0,0,0,0];
+  html+='<div class="panel"><h2>จำนวนรายการรายเดือน ('+(sumG?'ชุด '+sumG:'A + B')+')</h2><div class="scroll"><table><tr><th>เดือน</th><th>วัตถุดิบ</th><th>BULK</th><th>FG</th><th>ปั่นผสม</th>'+(has5?'<th>อื่นๆ</th>':'')+'<th>รวม</th></tr>'+
+   ms.map(function(m){var a=mc[m];a.forEach(function(v,i){cs[i]+=v});return '<tr><td>'+ymLabel(m)+'</td>'+a.slice(0,has5?5:4).map(function(v){return '<td>'+v+'</td>'}).join('')+'<td><b>'+a[5]+'</b></td></tr>'}).join('')+
+   '<tr class="tot"><td>รวม</td>'+cs.slice(0,has5?5:4).map(function(v){return '<td>'+v+'</td>'}).join('')+'<td>'+cs[5]+'</td></tr></table></div></div>';
+  app.innerHTML=html;
+  $('#sm').onchange=function(){sumM=this.value;renderSum()};
+  $('#sg').onchange=function(){sumG=this.value;renderSum()};
+}
+
+/* ---------- xlsx writer (no library) ---------- */
+function crc32(b){var t=crc32.t;if(!t){t=crc32.t=[];for(var n=0;n<256;n++){var c=n;for(var k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}}var c2=0xFFFFFFFF;for(var i=0;i<b.length;i++)c2=t[(c2^b[i])&255]^(c2>>>8);return (c2^0xFFFFFFFF)>>>0}
+function zip(files){
+  var enc=new TextEncoder(),parts=[],cd=[],off=0;
+  files.forEach(function(f){
+    var nm=enc.encode(f.name),data=enc.encode(f.text),crc=crc32(data),sz=data.length;
+    var lh=new DataView(new ArrayBuffer(30));
+    lh.setUint32(0,0x04034b50,true);lh.setUint16(4,20,true);lh.setUint16(6,0x0800,true);lh.setUint16(10,0,true);lh.setUint16(12,0x21,true);lh.setUint32(14,crc,true);lh.setUint32(18,sz,true);lh.setUint32(22,sz,true);lh.setUint16(26,nm.length,true);
+    parts.push(new Uint8Array(lh.buffer),nm,data);
+    var ch=new DataView(new ArrayBuffer(46));
+    ch.setUint32(0,0x02014b50,true);ch.setUint16(4,20,true);ch.setUint16(6,20,true);ch.setUint16(8,0x0800,true);ch.setUint16(14,0x21,true);ch.setUint32(16,crc,true);ch.setUint32(20,sz,true);ch.setUint32(24,sz,true);ch.setUint16(28,nm.length,true);ch.setUint32(42,off,true);
+    cd.push(new Uint8Array(ch.buffer),nm);off+=30+nm.length+sz;
+  });
+  var cds=0;cd.forEach(function(p){cds+=p.length});
+  var e=new DataView(new ArrayBuffer(22));e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,cds,true);e.setUint32(16,off,true);
+  return new Blob(parts.concat(cd,[new Uint8Array(e.buffer)]),{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+function xe(s){return String(s==null?'':s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+function col(n){var s='';n++;while(n>0){var m=(n-1)%26;s=String.fromCharCode(65+m)+s;n=Math.floor((n-1)/26)}return s}
+/* styles: 1 header, 2 body wrap, 3 body center, 4 title, 5 header-left */
+function sheetXml(rows,widths,merges,freeze){
+  var x='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0">'+(freeze?'<pane ySplit="'+freeze+'" topLeftCell="A'+(freeze+1)+'" activePane="bottomLeft" state="frozen"/>':'')+'</sheetView></sheetViews><sheetFormatPr defaultRowHeight="18"/>';
+  x+='<cols>'+widths.map(function(w,i){return '<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>'}).join('')+'</cols><sheetData>';
+  rows.forEach(function(r,ri){
+    x+='<row r="'+(ri+1)+'">';
+    r.forEach(function(c,ci){
+      if(c==null)return; var ref=col(ci)+(ri+1), v=c.v, s=c.s||0;
+      if(c.f)x+='<c r="'+ref+'" s="'+s+'"><f>'+xe(c.f)+'</f><v>'+v+'</v></c>';
+      else if(typeof v==='number')x+='<c r="'+ref+'" s="'+s+'"><v>'+v+'</v></c>';
+      else if(v===''||v==null)x+='<c r="'+ref+'" s="'+s+'"/>';
+      else x+='<c r="'+ref+'" s="'+s+'" t="inlineStr"><is><t xml:space="preserve">'+xe(v)+'</t></is></c>';
+    });
+    x+='</row>';
+  });
+  x+='</sheetData>'+(merges.length?'<mergeCells count="'+merges.length+'">'+merges.map(function(m){return '<mergeCell ref="'+m+'"/>'}).join('')+'</mergeCells>':'')+'<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup orientation="landscape" paperSize="9" fitToHeight="0"/></worksheet>';
+  return x;
+}
+var LEGEND='ประเภท   1.วัตถุดิบเชิงเดี่ยว     2. สินค้าสำเร็จรูป (BULK)       3.  สินค้าสำเร็จรูป (FG)   4. สินค้าในกระบวนการปั่นผสม         5. สินค้าอื่นๆ';
+function monthSheet(rs){
+  var H=function(v){return {v:v,s:1}};
+  var rows=[[{v:LEGEND,s:5}],
+    [H('วันที่'),H('ชื่อการค้า'),H('ชื่อสามัญ'),H('ผู้ผลิต'),H('ผู้นำเข้า'),H('ประเภท'),H('Batch No.'),H('จำนวน'),H('สี'),H('pH'),H('Density'),H('Dilution'),H(''),H('%Ai'),H('แลป'),H('ผลการตรวจสอบ'),H(''),H('ผู้ตรวจสอบ'),H('หมายเหตุ')],
+    [H(''),H(''),H(''),H(''),H(''),H(''),H(''),H(''),H(''),H(''),H('g/cm3, W/L'),H('ผ่าน'),H('ไม่ผ่าน'),H(''),H('วันผลออก'),H('ผ่าน'),H('ไม่ผ่าน'),H(''),H('')]];
+  rs.forEach(function(r){var C=function(v){return {v:v==null?'':v,s:2}},M=function(v){return {v:v,s:3}};
+    rows.push([M(dshow(r.date)),C(r.trade),C(r.common),C(r.maker),C(r.importer),C(TYPES[r.type]),C(r.batch),C(r.qty),M(r.color),M(r.ph),M(r.dens),M(r.dil==='pass'?'√':''),M(r.dil==='fail'?'√':''),C(r.ai),M(dshow(r.labdate)),M(r.res==='pass'?'√':''),M(r.res==='fail'?'√':''),M(r.insp),C(r.note)])});
+  var merges=['A1:N1'];['A','B','C','D','E','F','G','H','I','J','N','R','S'].forEach(function(c){merges.push(c+'2:'+c+'3')});merges.push('L2:M2','P2:Q2');
+  return sheetXml(rows,[10,24,28,24,22,22,18,13,9,8,12,7,8,22,11,8,8,13,30],merges,3);
+}
+function buildXlsx(scope){
+  var rs=sortedRecs().reverse().filter(function(r){return !scope||ymOf(r)===scope});
+  var ms=months().filter(function(m){return !scope||m===scope});
+  var sheets=[],names=[];
+  ms.forEach(function(m){['A','B'].forEach(function(g){
+    var x=rs.filter(function(r){return ymOf(r)===m&&r.g===g});
+    if(!x.length&&g==='B')return;
+    names.push(ymLabel(m).replace(' ','')+' ('+g+')');sheets.push(monthSheet(x));
+  })});
+  // summary sheet
+  var H=function(v){return {v:v,s:1}},T=function(v){return {v:v,s:4}};
+  var srows=[[T('สรุปจำนวนรายการตรวจสอบรายเดือน (A+B)')],[H('เดือน'),H('วัตถุดิบเชิงเดี่ยว'),H('สินค้าสำเร็จรูป (BULK)'),H('สินค้าสำเร็จรูป (FG)'),H('สินค้าในกระบวนการปั่นผสม'),H('สินค้าอื่นๆ'),H('รวม')]];
+  var allm=ms,n0=3;
+  allm.forEach(function(m,i){
+    var a=[0,0,0,0,0];rs.forEach(function(r){if(ymOf(r)===m)a[r.type-1]++});
+    var rn=n0+i, tot=a.reduce(function(p,q){return p+q},0);
+    srows.push([{v:ymLabel(m),s:3},{v:a[0],s:3},{v:a[1],s:3},{v:a[2],s:3},{v:a[3],s:3},{v:a[4],s:3},{v:tot,s:3,f:'SUM(B'+rn+':F'+rn+')'}]);
+  });
+  var last=n0+allm.length-1,sums=[0,0,0,0,0];rs.forEach(function(r){sums[r.type-1]++});
+  var trow=[{v:'รวม',s:5}];for(var i=0;i<5;i++){var L=col(i+1);trow.push({v:sums[i],s:3,f:'SUM('+L+n0+':'+L+last+')'})}
+  trow.push({v:rs.length,s:3,f:'SUM(G'+n0+':G'+last+')'});srows.push(trow);
+  names.push('สรุปรายเดือน');sheets.push(sheetXml(srows,[12,18,22,20,26,14,10],['A1:G1'],2));
+  var files=[
+   {name:'[Content_Types].xml',text:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'+sheets.map(function(_,i){return '<Override PartName="/xl/worksheets/sheet'+(i+1)+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'}).join('')+'</Types>'},
+   {name:'_rels/.rels',text:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'},
+   {name:'xl/workbook.xml',text:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>'+names.map(function(n,i){return '<sheet name="'+xe(n)+'" sheetId="'+(i+1)+'" r:id="rId'+(i+1)+'"/>'}).join('')+'</sheets></workbook>'},
+   {name:'xl/_rels/workbook.xml.rels',text:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+sheets.map(function(_,i){return '<Relationship Id="rId'+(i+1)+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet'+(i+1)+'.xml"/>'}).join('')+'<Relationship Id="rId'+(sheets.length+1)+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'},
+   {name:'xl/styles.xml',text:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Tahoma"/></font><font><b/><sz val="11"/><name val="Tahoma"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDCEFE9"/></patternFill></fill></fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FF999999"/></left><right style="thin"><color rgb="FF999999"/></right><top style="thin"><color rgb="FF999999"/></top><bottom style="thin"><color rgb="FF999999"/></bottom><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="6"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="top" wrapText="1"/></xf><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="0" fontId="1" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>'}
+  ].concat(sheets.map(function(s,i){return {name:'xl/worksheets/sheet'+(i+1)+'.xml',text:s}}));
+  return zip(files);
+}
+function download(blob,name){var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},4000)}
+
+/* ---------- more ---------- */
+var expM='';
+function renderMore(){
+  var ms=months().reverse();
+  app.innerHTML=
+   '<div class="panel"><h2>ส่งออก Excel</h2><label class="f">ช่วงข้อมูล<select id="em"><option value="">ทั้งหมด ('+db.recs.length+' รายการ)</option>'+ms.map(function(m){return '<option value="'+m+'"'+(expM===m?' selected':'')+'>'+ymLabel(m)+'</option>'}).join('')+'</select></label>'+
+   '<div class="btns"><button class="btn pri" id="xl" '+(db.recs.length?'':'disabled')+'>ดาวน์โหลดไฟล์ Excel (.xlsx)</button></div>'+
+   '<div class="hint">ได้ไฟล์ที่แยกชีตตามเดือนและชุด (A)/(B) แบบเดียวกับไฟล์เดิม พร้อมชีตสรุปรายเดือน</div></div>'+
+   '<div class="panel"><h2>สำรอง / นำเข้าข้อมูล</h2>'+
+   '<div class="btns"><button class="btn" id="bk" '+(db.recs.length?'':'disabled')+'>ดาวน์โหลดไฟล์สำรอง (.json)</button></div>'+
+   '<label class="f">นำเข้าจากไฟล์ .json<input id="imp" type="file" accept=".json,application/json" style="height:auto;padding:10px"></label>'+
+   '<div id="impinfo"></div></div>'+
+   '<div class="panel"><h2>ข้อมูลในเครื่อง</h2><div>มีบันทึก '+db.recs.length+' รายการ</div>'+
+   '<div class="hint">ข้อมูลถูกเก็บไว้ในเบราว์เซอร์ของเครื่องนี้เท่านั้น ไม่ได้ส่งไปที่ไหน ถ้าล้างข้อมูลเบราว์เซอร์หรือเปลี่ยนเครื่อง ข้อมูลจะหาย ควรกดสำรองไว้เป็นระยะ'+(stored?'':' (ตอนนี้เบราว์เซอร์ไม่อนุญาตให้บันทึกถาวร)')+'</div>'+
+   '<div class="btns"><button class="btn danger" id="clr">ล้างข้อมูลทั้งหมด</button></div></div>';
+  $('#em').onchange=function(){expM=this.value};
+  $('#xl').onclick=function(){download(buildXlsx(expM),'FM-QC-04'+(expM?'_'+expM:'')+'.xlsx');toast('กำลังดาวน์โหลดไฟล์')};
+  $('#bk').onclick=function(){var o={format:'qc-fm04',fields:F,rows:db.recs.map(function(r){return F.map(function(k){return r[k]})})};
+    download(new Blob([JSON.stringify(o)],{type:'application/json'}),'qc-fm04-backup-'+today()+'.json');toast('กำลังดาวน์โหลดไฟล์')};
+  $('#imp').onchange=function(){
+    var f=this.files[0];if(!f)return;var fr=new FileReader();
+    fr.onload=function(){
+      try{var j=JSON.parse(fr.result);if(!j||j.format!=='qc-fm04'||!j.rows)throw 0;
+        var keys={};db.recs.forEach(function(r){keys[dupKey(r)]=1});
+        var inc=fromRows(j.rows),nw=inc.filter(function(r){return !keys[dupKey(r)]});
+        pend={rows:j.rows,nw:nw};
+        $('#impinfo').innerHTML='<div class="hint">พบ '+inc.length+' รายการในไฟล์ (ใหม่ '+nw.length+', ซ้ำกับที่มีอยู่ '+(inc.length-nw.length)+')</div><div class="btns" style="margin-top:8px"><button class="btn pri" id="i1">เพิ่มเฉพาะที่ยังไม่มี</button><button class="btn danger" id="i2">แทนที่ทั้งหมด</button></div>';
+        $('#i1').onclick=function(){pend.nw.forEach(function(r){r.id=db.next++;db.recs.push(r)});save();toast('นำเข้า '+pend.nw.length+' รายการ');renderMore()};
+        var d2=null;$('#i2').onclick=function(){var b=this;if(d2){addRows(pend.rows,true);save();toast('แทนที่ข้อมูลแล้ว');renderMore();return}b.textContent='แตะอีกครั้งเพื่อยืนยัน';d2=setTimeout(function(){d2=null;b.textContent='แทนที่ทั้งหมด'},3000)};
+      }catch(e){$('#impinfo').innerHTML='<div class="err">ไฟล์นี้ไม่ใช่ไฟล์ข้อมูลของแอปนี้</div>'}
+    };fr.readAsText(f);
+  };
+  var ct=null;$('#clr').onclick=function(){var b=this;if(ct){db={recs:[],next:1};save();toast('ล้างข้อมูลแล้ว');renderMore();return}b.textContent='แตะอีกครั้งเพื่อยืนยันการล้าง';ct=setTimeout(function(){ct=null;b.textContent='ล้างข้อมูลทั้งหมด'},3000)};
+}
+
+/* ---------- start ---------- */
+function start(){
+  if(load()){go('list');return}
+  go('list');
+  try{
+    fetch('qc-data-2569.json').then(function(r){return r.ok?r.json():null}).then(function(j){
+      if(j&&j.rows&&!db.recs.length){addRows(j.rows,true);save();go('list')}
+    }).catch(function(){});
+  }catch(e){}
+}
+start();
+})();
+</script>
+
+</body>
+</html>
