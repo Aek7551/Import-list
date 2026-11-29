@@ -102,6 +102,8 @@ mark{background:var(--hl);color:inherit;border-radius:3px;padding:0 1px}
 .fh .btns{flex:none}
 .btn.sm{min-height:36px;flex:none;font-size:13px;padding:0 12px}
 #cnt{scroll-margin-top:64px}
+.dgrid{display:grid;grid-template-columns:1fr 1.35fr 1.25fr;gap:8px}
+.dsel select{font-size:15px;padding:0 8px;height:46px}
 #fbody{display:flex;flex-direction:column;gap:10px}
 </style>
 
@@ -165,7 +167,7 @@ function sortedRecs(){return db.recs.slice().sort(function(a,b){return a.date<b.
 function byId(id){for(var i=0;i<db.recs.length;i++)if(db.recs[i].id===id)return db.recs[i]}
 
 /* ---------- navigation ---------- */
-var view='list',flt={date:'',batch:'',trade:'',common:'',maker:'',importer:'',t:'',s:'',lim:50},openF=true,sumM='',sumG='',editing=null,form=null,pend=null;
+var view='list',flt={dd:'',mm:'',yy:'',batch:'',trade:'',common:'',maker:'',importer:'',t:'',s:'',lim:50},openF=true,sumM='',sumG='',editing=null,form=null,pend=null;
 function go(v,arg){
   view=v; closeSheet(); window.scrollTo(0,0);
   $$('#tabs button').forEach(function(b){var on=b.dataset.tab===(v==='form'?'new':v);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
@@ -175,7 +177,7 @@ function go(v,arg){
 $$('#tabs button').forEach(function(b){b.onclick=function(){go(b.dataset.tab==='new'?'form':b.dataset.tab)}});
 
 /* ---------- list ---------- */
-var FQ=['date','batch','trade','common','maker','importer'];
+var FQ=['batch','trade','common','maker','importer'];
 function reEsc(x){return x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}
 function hl(t,q){
   t=String(t==null?'':t);
@@ -197,6 +199,9 @@ function fval(r,k){return k==='date'?dshow(r.date)+' '+r.date:(r[k]||'')}
 function match(r,skip){
   if(flt.t&&String(r.type)!==flt.t)return false;
   if(flt.s&&statusKey(r)!==flt.s)return false;
+  if(flt.dd&&+r.date.slice(8,10)!==+flt.dd)return false;
+  if(flt.mm&&+r.date.slice(5,7)!==+flt.mm)return false;
+  if(flt.yy&&+r.date.slice(0,4)+543!==+flt.yy)return false;
   for(var i=0;i<FQ.length;i++){
     var k=FQ[i];if(k===skip)continue;var q=flt[k].trim();if(!q)continue;
     var h=fval(r,k).toLowerCase();
@@ -204,7 +209,7 @@ function match(r,skip){
   }
   return true;
 }
-function activeCount(){var n=0;FQ.forEach(function(k){if(flt[k].trim())n++});if(flt.t)n++;if(flt.s)n++;return n}
+function activeCount(){var n=0;FQ.forEach(function(k){if(flt[k].trim())n++});if(flt.t)n++;if(flt.s)n++;if(flt.dd||flt.mm||flt.yy)n++;return n}
 function suggest(k,q){
   var cnt={},iso={};
   db.recs.forEach(function(r){
@@ -239,11 +244,26 @@ function showSug(k){
     b.onclick=function(){var v=b.dataset.v;$('#q_'+k).value=v;flt[k]=v;flt.lim=50;box.hidden=true;draw();toRes()};
   });
 }
+function dhl(iso){
+  if(!iso)return '';var p=iso.split('-'),yy=pad((+p[0]+543)%100);
+  var m=function(t,on){return on?'<mark>'+t+'</mark>':t};
+  return m(p[2],flt.dd)+'/'+m(p[1],flt.mm)+'/'+m(yy,flt.yy);
+}
+function dsel(id,label,all,opts,val){
+  return '<label class="f dsel">'+label+'<select id="'+id+'"><option value="">'+all+'</option>'+opts.map(function(o){return '<option value="'+o[0]+'"'+(String(val)===String(o[0])?' selected':'')+'>'+o[1]+'</option>'}).join('')+'</select></label>';
+}
+function dateRow(){
+  var days=[],i;for(i=1;i<=31;i++)days.push([i,i]);
+  var mon=MTH.map(function(n,j){return [j+1,n]});
+  var ys={};db.recs.forEach(function(r){if(r.date)ys[+r.date.slice(0,4)+543]=1});ys[+today().slice(0,4)+543]=1;
+  var yrs=Object.keys(ys).sort().reverse().map(function(y){return [y,y]});
+  return '<div class="dgrid">'+dsel('fd','วัน','ทุกวัน',days,flt.dd)+dsel('fmn','เดือน','ทุกเดือน',mon,flt.mm)+dsel('fy','ปี (พ.ศ.)','ทุกปี',yrs,flt.yy)+'</div>';
+}
 function sf(k,label){return '<div class="sf"><label for="q_'+k+'">'+label+'</label><input id="q_'+k+'" data-k="'+k+'" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" value="'+esc(flt[k])+'"><div class="sugg" id="sg_'+k+'" hidden></div></div>'}
 function renderList(){
   app.innerHTML='<div class="panel" id="fp"><div class="fh"><h2 id="fcount"></h2><div class="btns"><button type="button" class="btn sm" id="fclr">ล้างตัวกรอง</button><button type="button" class="btn sm" id="ftog">'+(openF?'ซ่อน':'แสดง')+'</button></div></div>'+
    '<div id="fbody"'+(openF?'':' hidden')+'>'+
-   '<div class="two">'+sf('date','วันที่ (เช่น 28/11/69)')+sf('batch','Batch No.')+'</div>'+
+   dateRow()+sf('batch','Batch No.')+
    sf('trade','ชื่อการค้า')+sf('common','ชื่อสามัญ')+
    '<div class="two">'+sf('maker','ผู้ผลิต')+sf('importer','ผู้นำเข้า')+'</div>'+
    '<div class="two"><label class="f">ประเภท<select id="ft"><option value="">ทุกประเภท</option>'+[1,2,3,4,5].map(function(t){return '<option value="'+t+'"'+(flt.t==String(t)?' selected':'')+'>'+TS[t]+'</option>'}).join('')+'</select></label>'+
@@ -256,9 +276,10 @@ function renderList(){
     inp.onblur=function(){setTimeout(function(){hideSug(k)},150)};
     inp.onkeydown=function(e){if(e.key==='Enter'){e.preventDefault();hideSug(k);inp.blur();toRes()}else if(e.key==='Escape')hideSug(k)};
   });
+  [['fd','dd'],['fmn','mm'],['fy','yy']].forEach(function(x){$('#'+x[0]).onchange=function(){flt[x[1]]=this.value;flt.lim=50;draw()}});
   $('#ft').onchange=function(){flt.t=this.value;flt.lim=50;draw()};
   $('#fs').onchange=function(){flt.s=this.value;flt.lim=50;draw()};
-  $('#fclr').onclick=function(){FQ.forEach(function(k){flt[k]=''});flt.t='';flt.s='';flt.lim=50;renderList()};
+  $('#fclr').onclick=function(){FQ.forEach(function(k){flt[k]=''});flt.dd='';flt.mm='';flt.yy='';flt.t='';flt.s='';flt.lim=50;renderList()};
   $('#ftog').onclick=function(){openF=!openF;renderList()};
   draw();
 }
@@ -273,7 +294,7 @@ function draw(){
       (r.common?'<div class="r2">'+hl(r.common,flt.common)+'</div>':'')+
       (flt.maker.trim()&&r.maker?'<div class="r2">ผู้ผลิต: '+hl(r.maker,flt.maker)+'</div>':'')+
       (flt.importer.trim()&&r.importer?'<div class="r2">ผู้นำเข้า: '+hl(r.importer,flt.importer)+'</div>':'')+
-      '<div class="r3"><span class="mono">'+hl(dshow(r.date),flt.date)+'</span><span class="chip">'+TS[r.type]+'</span>'+(r.batch?'<span>Batch '+hl(r.batch,flt.batch)+'</span>':'')+(r.qty?'<span>'+esc(r.qty)+'</span>':'')+'</div></button>'}).join('')+'</div>'+
+      '<div class="r3"><span class="mono">'+dhl(r.date)+'</span><span class="chip">'+TS[r.type]+'</span>'+(r.batch?'<span>Batch '+hl(r.batch,flt.batch)+'</span>':'')+(r.qty?'<span>'+esc(r.qty)+'</span>':'')+'</div></button>'}).join('')+'</div>'+
     (all.length>show.length?'<div class="btns" style="margin-top:12px"><button class="btn" id="more">แสดงเพิ่ม ('+(all.length-show.length)+')</button></div>':'');
   $$('#res .row').forEach(function(b){b.onclick=function(){openSheet(+b.dataset.id)}});
   var mb=$('#more');if(mb)mb.onclick=function(){flt.lim+=50;draw()};
