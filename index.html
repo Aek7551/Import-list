@@ -581,8 +581,9 @@ function monthSheet(rs){
   return sheetXml(rows,[10,24,28,24,22,22,18,13,9,8,12,7,8,22,11,8,8,13,30],merges,3);
 }
 function buildXlsx(scope){
-  var rs=sortedRecs().reverse().filter(function(r){return !scope||ymOf(r)===scope});
-  var ms=months().filter(function(m){return !scope||m===scope});
+  function inScope(m){return !scope||m===scope||(scope.charAt(0)==='y'&&m.slice(0,4)===scope.slice(1))}
+  var rs=sortedRecs().reverse().filter(function(r){return inScope(ymOf(r))});
+  var ms=months().filter(inScope);
   var sheets=[],names=[];
   ms.forEach(function(m){['A','B'].forEach(function(g){
     var x=rs.filter(function(r){return ymOf(r)===m&&r.g===g});
@@ -635,7 +636,8 @@ function renderMore(){
    '<label class="f">รหัสร่วม (ใส่เมื่อมีการตั้งรหัสไว้)<input id="cfg_code" autocomplete="off" autocapitalize="off" spellcheck="false" value="'+esc(cfg.code||'')+'"></label>'+
    '<div class="btns"><button class="btn pri" id="cfg_save">บันทึกและซิงก์</button><button class="btn" id="cfg_now">ซิงก์ตอนนี้</button></div>'+
    '<div class="hint">ข้อมูลที่เพิ่ม แก้ไข หรือลบ จะถูกส่งไปที่ชีตกลางและดึงมาให้ทุกเครื่องอัตโนมัติ ถ้าไม่มีอินเทอร์เน็ต แอปจะเก็บไว้ก่อนแล้วส่งเมื่อกลับมาออนไลน์</div></div>'+
-   '<div class="panel"><h2>ส่งออก Excel</h2><label class="f">ช่วงข้อมูล<select id="em"><option value="">ทั้งหมด ('+db.recs.length+' รายการ)</option>'+ms.map(function(m){return '<option value="'+m+'"'+(expM===m?' selected':'')+'>'+ymLabel(m)+'</option>'}).join('')+'</select></label>'+
+   '<div class="panel"><h2>ส่งออก Excel</h2><label class="f">ช่วงข้อมูล<select id="em"><option value="">ทั้งหมด ('+db.recs.length+' รายการ)</option>'+(function(){var ys=[];ms.forEach(function(m){var y=m.slice(0,4);if(ys.indexOf(y)<0)ys.push(y)});
+     return '<optgroup label="แยกตามปี">'+ys.map(function(y){var n=db.recs.filter(function(r){return r.date&&r.date.slice(0,4)===y}).length;return '<option value="y'+y+'"'+(expM==='y'+y?' selected':'')+'>ทั้งปี '+(+y+543)+' ('+n+' รายการ)</option>'}).join('')+'</optgroup><optgroup label="แยกตามเดือน">'+ms.map(function(m){return '<option value="'+m+'"'+(expM===m?' selected':'')+'>'+ymLabel(m)+'</option>'}).join('')+'</optgroup>'})()+'</select></label>'+
    '<div class="btns"><button class="btn pri" id="xl" '+(db.recs.length?'':'disabled')+'>ดาวน์โหลดไฟล์ Excel (.xlsx)</button></div>'+
    '<div class="hint">ได้ไฟล์ที่แยกชีตตามเดือนและชุด (A)/(B) แบบเดียวกับไฟล์เดิม พร้อมชีตสรุปรายเดือน</div></div>'+
    '<div class="panel"><h2>สำรอง / นำเข้าข้อมูล</h2>'+
@@ -650,7 +652,7 @@ function renderMore(){
   $('#cfg_now').onclick=function(){cfg.url=$('#cfg_url').value.trim();cfg.code=$('#cfg_code').value.trim();saveCfg();sync()};
   setSyn();
   $('#em').onchange=function(){expM=this.value};
-  $('#xl').onclick=function(){download(buildXlsx(expM),'FM-QC-04'+(expM?'_'+expM:'')+'.xlsx');toast('กำลังดาวน์โหลดไฟล์')};
+  $('#xl').onclick=function(){download(buildXlsx(expM),'FM-QC-04'+(expM?'_'+(expM.charAt(0)==='y'?'ปี'+(+expM.slice(1)+543):expM):'')+'.xlsx');toast('กำลังดาวน์โหลดไฟล์')};
   $('#bk').onclick=function(){var o={format:'qc-fm04',fields:F.concat(['uid','upd']),rows:db.recs.map(function(r){return F.map(function(k){return r[k]}).concat([r.uid,r.upd])})};
     download(new Blob([JSON.stringify(o)],{type:'application/json'}),'qc-fm04-backup-'+today()+'.json');toast('กำลังดาวน์โหลดไฟล์')};
   $('#imp').onchange=function(){
