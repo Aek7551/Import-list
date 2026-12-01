@@ -762,15 +762,35 @@ function download(blob,name){var a=document.createElement('a');a.href=URL.create
 /* ---------- more ---------- */
 var expM='';
 function seedRows(){if(seedRows.c)return seedRows.c;try{return seedRows.c=JSON.parse($('#seed').textContent).rows}catch(e){return null}}
+function planImport(rows){
+  var inc=fromRows(rows),uids={},byKey={},byBatch={},used={};
+  var k1=function(r){return (r.date||'')+'|'+(r.trade||'').trim().toLowerCase()};
+  var bk=function(r){var b=bKey(r);return b?(r.date||'')+'|'+b:''};
+  db.recs.forEach(function(r){uids[r.uid]=r;(byKey[k1(r)]=byKey[k1(r)]||[]).push(r);var b=bk(r);if(b)(byBatch[b]=byBatch[b]||[]).push(r)});
+  var plan={nw:[],upd:[],same:0,skip:0};
+  inc.forEach(function(r){
+    if(r.uid&&uids[r.uid]){plan.skip++;return}
+    var cand=(byKey[k1(r)]||[]).filter(function(x){return !used[x.id]}),m=null;
+    if(cand.length){var b=bKey(r);m=cand.filter(function(x){return b&&bKey(x)===b})[0]||cand.filter(function(x){return dupKey(x)===dupKey(r)})[0]||cand[0]}
+    else{var bb=bk(r);if(bb)m=(byBatch[bb]||[]).filter(function(x){return !used[x.id]})[0]||null}
+    if(!m){plan.nw.push(r);return}
+    used[m.id]=1;
+    var diff=F.some(function(k){return String(m[k]==null?'':m[k])!==String(r[k]==null?'':r[k])});
+    if(diff)plan.upd.push({rec:m,inc:r});else plan.same++;
+  });
+  return plan;
+}
 function offerImport(rows){
-  var keys={},have={};db.recs.forEach(function(r){keys[dupKey(r)]=1;have[r.uid]=1});
-  var inc=fromRows(rows),nw=inc.filter(function(r){return !keys[dupKey(r)]&&!(r.uid&&have[r.uid])});
-  pend={rows:rows,nw:nw};
-  $('#impinfo').innerHTML='<div class="hint">พบ '+inc.length+' รายการ (ใหม่ '+nw.length+', ซ้ำกับที่มีอยู่ '+(inc.length-nw.length)+')</div><div class="btns" style="margin-top:8px"><button class="btn pri" id="i1">เพิ่มเฉพาะที่ยังไม่มี</button>'+(syncUrl()?'':'<button class="btn danger" id="i2">แทนที่ทั้งหมด</button>')+'</div>';
+  var plan=planImport(rows),taken={};
+  pend={rows:rows};
+  $('#impinfo').innerHTML='<div class="hint">พบ '+(plan.nw.length+plan.upd.length+plan.same+plan.skip)+' รายการ: <b>ใหม่ '+plan.nw.length+'</b> · <b>มีอยู่แล้วแต่ข้อมูลต่างกัน (จะเขียนทับ) '+plan.upd.length+'</b> · เหมือนเดิม '+(plan.same+plan.skip)+'</div>'+
+   (plan.upd.length?'<div class="hint">ตัวอย่างที่จะเขียนทับ: '+plan.upd.slice(0,3).map(function(u){return esc(u.rec.trade)+' ('+esc(dshow(u.rec.date))+')'}).join(', ')+(plan.upd.length>3?' …':'')+'</div>':'')+
+   '<div class="btns" style="margin-top:8px"><button class="btn pri" id="i1"'+(plan.nw.length||plan.upd.length?'':' disabled')+'>นำเข้า (เพิ่มใหม่'+(plan.upd.length?' + เขียนทับ':'')+')</button>'+(syncUrl()?'':'<button class="btn danger" id="i2">แทนที่ทั้งหมด</button>')+'</div>';
   $('#i1').onclick=function(){
-    var taken={};db.recs.forEach(function(r){taken[r.uid]=1});
-    pend.nw.forEach(function(r){regRec(r,taken);r.id=db.next++;db.recs.push(r);db.dirty[r.uid]=1});
-    saveAndSync();toast('นำเข้า '+pend.nw.length+' รายการ');renderMore()};
+    db.recs.forEach(function(r){taken[r.uid]=1});
+    plan.upd.forEach(function(u){F.forEach(function(k){u.rec[k]=u.inc[k]});u.rec.upd=Date.now();db.dirty[u.rec.uid]=1});
+    plan.nw.forEach(function(r){regRec(r,taken);r.id=db.next++;db.recs.push(r);db.dirty[r.uid]=1});
+    saveAndSync();toast('เพิ่มใหม่ '+plan.nw.length+' · เขียนทับ '+plan.upd.length);renderMore()};
   var b2=$('#i2');if(b2){var d2=null;b2.onclick=function(){var b=this;if(d2){addRows(pend.rows,true);saveAndSync();toast('แทนที่ข้อมูลแล้ว');renderMore();return}b.textContent='แตะอีกครั้งเพื่อยืนยัน';d2=setTimeout(function(){d2=null;b.textContent='แทนที่ทั้งหมด'},3000)}}
 }
 /* ---------- นำเข้าจากไฟล์ Excel (.xlsx) โดยตรง ---------- */
@@ -877,6 +897,34 @@ function parseXlsx(buf){
     });
   });
 }
+/* ---- ตรวจหารายการซ้ำ ---- */
+function bKey(r){return parseBatches(r).map(function(b){return b.id.toLowerCase().replace(/[^a-z0-9ก-๙]/g,'')}).join('+')}
+var RANK={pass:3,fail:3,wait:2,skip:1,none:1};
+function findDups(){
+  var g={};db.recs.forEach(function(r){var k=[r.date,(r.trade||'').trim().toLowerCase(),bKey(r),r.g].join('|');(g[k]=g[k]||[]).push(r)});
+  var out=[];Object.keys(g).forEach(function(k){var a=g[k];if(a.length<2)return;
+    a=a.slice().sort(function(x,y){return (RANK[statusKey(y)]-RANK[statusKey(x)])||((y.upd||0)-(x.upd||0))});
+    out.push({keep:a[0],del:a.slice(1)})});
+  return out.sort(function(a,b){return (b.keep.date||'').localeCompare(a.keep.date||'')});
+}
+function delRec(r){db.recs=db.recs.filter(function(x){return x.id!==r.id});delete db.dirty[r.uid];db.tomb.push({uid:r.uid,upd:Date.now()})}
+var STL={pass:'ผ่าน',fail:'ไม่ผ่าน',wait:'รอผล',skip:'ไม่ส่งวิเคราะห์',none:'ยังไม่ระบุผล'};
+function dupHtml(){
+  var d=findDups();if(!d.length)return '<div class="hint">ไม่พบรายการที่ซ้ำกัน (วันที่ ชื่อการค้า และ Batch เหมือนกัน)</div>';
+  var n=d.reduce(function(a,x){return a+x.del.length},0);
+  return '<div class="hint">พบ '+d.length+' กลุ่มที่ซ้ำ ('+n+' รายการเกิน) ฉบับที่ถูกเก็บคือฉบับที่มีผลชัดเจนกว่า หรือแก้ไขล่าสุด ตรวจดูก่อนลบ เพราะบางครั้งอาจเป็นรายการที่ตั้งใจให้มีหลายแถว</div>'+
+   d.slice(0,40).map(function(x,i){return '<div class="bcard" style="margin-top:8px"><div><b>'+esc(x.keep.trade)+'</b> · '+esc(dshow(x.keep.date))+' · '+esc(x.keep.batch||'')+'</div>'+
+    '<div class="hint">เก็บไว้: '+STL[statusKey(x.keep)]+(x.keep.note?' · '+esc(x.keep.note):'')+'</div>'+
+    x.del.map(function(r){return '<div class="hint" style="color:var(--bad)">ลบ: '+STL[statusKey(r)]+(r.note?' · '+esc(r.note):'')+'</div>'}).join('')+
+    '<button class="btn danger dd1" data-i="'+i+'">ลบรายการที่ซ้ำกลุ่มนี้</button></div>'}).join('')+(d.length>40?'<div class="hint">แสดง 40 กลุ่มแรก ลบแล้วกดตรวจอีกครั้งเพื่อดูที่เหลือ</div>':'')+
+   '<div class="btns" style="margin-top:8px"><button class="btn danger" id="ddall">ลบรายการซ้ำทั้งหมด ('+n+' รายการ)</button></div>';
+}
+function wireDup(){
+  var box=$('#dupbox');if(!box)return;
+  var tt=function(btn,label,fn){var t=null;btn.onclick=function(){if(t){clearTimeout(t);fn();return}btn.textContent='แตะอีกครั้งเพื่อยืนยันการลบ';t=setTimeout(function(){t=null;btn.textContent=label},3000)}};
+  $$('.dd1',box).forEach(function(b){tt(b,'ลบรายการที่ซ้ำกลุ่มนี้',function(){var x=findDups()[+b.dataset.i];if(x){x.del.forEach(delRec);saveAndSync();toast('ลบแล้ว');renderMore();$('#dupbtn').click()}})});
+  var a=$('#ddall');if(a)tt(a,a.textContent,function(){var d=findDups(),n=0;d.forEach(function(x){x.del.forEach(function(r){delRec(r);n++})});saveAndSync();toast('ลบ '+n+' รายการ');renderMore();$('#dupbtn').click()});
+}
 function renderMore(){
   var ms=months().reverse();
   app.innerHTML=
@@ -891,9 +939,10 @@ function renderMore(){
    '<div class="hint">ได้ไฟล์ที่แยกชีตตามเดือนและชุด (A)/(B) แบบเดียวกับไฟล์เดิม พร้อมชีตสรุปรายเดือน</div></div>'+
    '<div class="panel"><h2>สำรอง / นำเข้าข้อมูล</h2>'+
    '<div class="btns"><button class="btn" id="bk" '+(db.recs.length?'':'disabled')+'>ดาวน์โหลดไฟล์สำรอง (.json)</button></div>'+
-   '<label class="f">นำเข้าจากไฟล์ Excel (.xlsx) หรือไฟล์สำรอง (.json)<input id="imp" type="file" accept=".xlsx,.json,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" style="height:auto;padding:10px"></label><div class="hint">ไฟล์ Excel ต้องเป็นฟอร์ม FM-QC-04 ที่ชีตชื่อแบบ "ม.ค.69 (A)" "ม.ค.69 (B)" แอปจะแสดงจำนวนรายการใหม่ก่อน แล้วค่อยกดเพิ่ม รายการที่ซ้ำกับที่มีอยู่จะถูกข้าม</div>'+
+   '<label class="f">นำเข้าจากไฟล์ Excel (.xlsx) หรือไฟล์สำรอง (.json)<input id="imp" type="file" accept=".xlsx,.json,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" style="height:auto;padding:10px"></label><div class="hint">ไฟล์ Excel ต้องเป็นฟอร์ม FM-QC-04 ที่ชีตชื่อแบบ "ม.ค.69 (A)" "ม.ค.69 (B)" แอปจะแสดงจำนวนรายการใหม่และรายการที่จะเขียนทับก่อน แล้วค่อยกดนำเข้า รายการเดิมที่คุณแก้ไขในไฟล์ (ตรงกันที่วันที่ + ชื่อการค้า + Batch) จะถูกเขียนทับ ไม่เกิดรายการซ้ำ</div>'+
    (seedRows()?'<div class="btns"><button class="btn" id="seedbtn">โหลดข้อมูลตั้งต้นปี 2567–2569 ใหม่</button></div>':'')+
    '<div id="impinfo"></div></div>'+
+   '<div class="panel"><h2>ตรวจหารายการซ้ำ</h2><div class="hint">ถ้าเห็นรายการเดียวกันขึ้นสองอัน (เช่น อันหนึ่งรอผล อีกอันผ่าน) ใช้ปุ่มนี้ตรวจดู</div><div class="btns"><button class="btn" id="dupbtn">ตรวจหารายการซ้ำ</button></div><div id="dupbox"></div></div>'+
    '<div class="panel"><h2>ข้อมูลในเครื่อง</h2><div>มีบันทึก '+db.recs.length+' รายการ</div>'+
    '<div class="hint">ข้อมูลที่เพิ่มหรือแก้ไขจะเก็บไว้ในเบราว์เซอร์ของเครื่องนี้เท่านั้น ไม่ซิงก์ไปเครื่องอื่น และไม่ได้ส่งไปที่ไหน ถ้าล้างข้อมูลเบราว์เซอร์หรือเปลี่ยนเครื่อง ข้อมูลที่เพิ่มเองจะหาย ควรกดสำรองไว้เป็นระยะ'+(stored?'':' (ตอนนี้เบราว์เซอร์ไม่อนุญาตให้บันทึกถาวร)')+'</div>'+
    ''+(syncUrl()?'<div class="hint">การล้างจะล้างเฉพาะในเครื่องนี้ ข้อมูลในชีตกลางไม่ถูกลบ และจะถูกดึงกลับมาตอนซิงก์</div>':'')+'<div class="btns"><button class="btn danger" id="clr">ล้างข้อมูลทั้งหมด</button></div></div>';
@@ -922,6 +971,7 @@ function renderMore(){
     };fr.readAsText(f);
   };
   var sb=$('#seedbtn');if(sb)sb.onclick=function(){offerImport(seedRows())};
+  $('#dupbtn').onclick=function(){$('#dupbox').innerHTML=dupHtml();wireDup()};
   var ct=null;$('#clr').onclick=function(){var b=this;if(ct){db=emptyDb();saveAndSync();toast('ล้างข้อมูลในเครื่องแล้ว');renderMore();return}b.textContent='แตะอีกครั้งเพื่อยืนยันการล้าง';ct=setTimeout(function(){ct=null;b.textContent='ล้างข้อมูลทั้งหมด'},3000)};
 }
 
