@@ -457,7 +457,7 @@ function openSheet(id){
   $('#s_dup').onclick=function(){var c={};F.forEach(function(k){c[k]=r[k]});c.date=today();c.res='';c.labdate='';c.id=0;go('form',c)};
   var dt=null,d=$('#s_del');
   d.onclick=function(){
-    if(dt){clearTimeout(dt);db.recs=db.recs.filter(function(x){return x.id!==id});delete db.dirty[r.uid];db.tomb.push({uid:r.uid,upd:Date.now()});saveAndSync();closeSheet();draw();toast('ลบแล้ว');return}
+    if(dt){clearTimeout(dt);toTrash(r);db.recs=db.recs.filter(function(x){return x.id!==id});delete db.dirty[r.uid];db.tomb.push({uid:r.uid,upd:Date.now()});saveAndSync();closeSheet();draw();toast('ลบแล้ว');return}
     d.textContent='แตะอีกครั้งเพื่อยืนยันการลบ';dt=setTimeout(function(){dt=null;d.textContent='ลบรายการนี้'},3000);
   };
 }
@@ -904,18 +904,23 @@ function findDups(){
   var g={};db.recs.forEach(function(r){var k=[r.date,(r.trade||'').trim().toLowerCase(),bKey(r),r.g].join('|');(g[k]=g[k]||[]).push(r)});
   var out=[];Object.keys(g).forEach(function(k){var a=g[k];if(a.length<2)return;
     a=a.slice().sort(function(x,y){return (RANK[statusKey(y)]-RANK[statusKey(x)])||((y.upd||0)-(x.upd||0))});
-    out.push({keep:a[0],del:a.slice(1)})});
+    /* ลบเฉพาะฉบับที่ "ถูกแทนที่แล้ว" (ผลชัดเจนน้อยกว่า) หรือเหมือนกันทุกช่อง รายการที่ผลเท่ากันแต่ข้อมูลต่างกันไม่นับว่าซ้ำ */
+    var k=a[0],dl=a.slice(1).filter(function(x){return RANK[statusKey(x)]<RANK[statusKey(k)]||F.every(function(f){return String(x[f]==null?'':x[f])===String(k[f]==null?'':k[f])})});
+    if(dl.length)out.push({keep:k,del:dl})});
   return out.sort(function(a,b){return (b.keep.date||'').localeCompare(a.keep.date||'')});
 }
-function delRec(r){db.recs=db.recs.filter(function(x){return x.id!==r.id});delete db.dirty[r.uid];db.tomb.push({uid:r.uid,upd:Date.now()})}
+function toTrash(r){db.trash=(db.trash||[]);var c={};F.forEach(function(k){c[k]=r[k]});c.uid=r.uid;db.trash.unshift({rec:c,at:Date.now()});if(db.trash.length>300)db.trash.length=300}
+function delRec(r){toTrash(r);db.recs=db.recs.filter(function(x){return x.id!==r.id});delete db.dirty[r.uid];db.tomb.push({uid:r.uid,upd:Date.now()})}
+var FLB={date:'วันที่',trade:'ชื่อการค้า',common:'ชื่อสามัญ',maker:'ผู้ผลิต',importer:'ผู้นำเข้า',type:'ประเภท',batch:'Batch',qty:'จำนวน',color:'สี',ph:'pH',dens:'Density',dil:'Dilution',ai:'ผลวิเคราะห์',labdate:'วันผลแลป',res:'ผลตรวจสอบ',insp:'ผู้ตรวจสอบ',note:'หมายเหตุ'};
 var STL={pass:'ผ่าน',fail:'ไม่ผ่าน',wait:'รอผล',skip:'ไม่ส่งวิเคราะห์',none:'ยังไม่ระบุผล'};
 function dupHtml(){
   var d=findDups();if(!d.length)return '<div class="hint">ไม่พบรายการที่ซ้ำกัน (วันที่ ชื่อการค้า และ Batch เหมือนกัน)</div>';
   var n=d.reduce(function(a,x){return a+x.del.length},0);
-  return '<div class="hint">พบ '+d.length+' กลุ่มที่ซ้ำ ('+n+' รายการเกิน) ฉบับที่ถูกเก็บคือฉบับที่มีผลชัดเจนกว่า หรือแก้ไขล่าสุด ตรวจดูก่อนลบ เพราะบางครั้งอาจเป็นรายการที่ตั้งใจให้มีหลายแถว</div>'+
+  return '<div class="hint">พบ '+d.length+' กลุ่มที่ซ้ำ ('+n+' รายการเกิน) แสดงเฉพาะรายการที่ Batch เดียวกัน และอันหนึ่งผลชัดเจนกว่า (เช่น รอผลกับผ่าน) หรือเหมือนกันทุกช่อง ฉบับที่เก็บคือฉบับที่ผลชัดเจนกว่า</div>'+
    d.slice(0,40).map(function(x,i){return '<div class="bcard" style="margin-top:8px"><div><b>'+esc(x.keep.trade)+'</b> · '+esc(dshow(x.keep.date))+' · '+esc(x.keep.batch||'')+'</div>'+
     '<div class="hint">เก็บไว้: '+STL[statusKey(x.keep)]+(x.keep.note?' · '+esc(x.keep.note):'')+'</div>'+
-    x.del.map(function(r){return '<div class="hint" style="color:var(--bad)">ลบ: '+STL[statusKey(r)]+(r.note?' · '+esc(r.note):'')+'</div>'}).join('')+
+    x.del.map(function(r){var df=F.filter(function(f){return f!=='g'&&String(r[f]==null?'':r[f])!==String(x.keep[f]==null?'':x.keep[f])}).map(function(f){return FLB[f]||f});
+      return '<div class="hint" style="color:var(--bad)">ลบ: '+STL[statusKey(r)]+(r.note?' · '+esc(r.note):'')+'</div><div class="hint">'+(df.length?'ต่างกันที่: '+esc(df.join(', ')):'เหมือนกันทุกช่อง')+'</div>'}).join('')+
     '<button class="btn danger dd1" data-i="'+i+'">ลบรายการที่ซ้ำกลุ่มนี้</button></div>'}).join('')+(d.length>40?'<div class="hint">แสดง 40 กลุ่มแรก ลบแล้วกดตรวจอีกครั้งเพื่อดูที่เหลือ</div>':'')+
    '<div class="btns" style="margin-top:8px"><button class="btn danger" id="ddall">ลบรายการซ้ำทั้งหมด ('+n+' รายการ)</button></div>';
 }
@@ -942,6 +947,8 @@ function renderMore(){
    '<label class="f">นำเข้าจากไฟล์ Excel (.xlsx) หรือไฟล์สำรอง (.json)<input id="imp" type="file" accept=".xlsx,.json,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" style="height:auto;padding:10px"></label><div class="hint">ไฟล์ Excel ต้องเป็นฟอร์ม FM-QC-04 ที่ชีตชื่อแบบ "ม.ค.69 (A)" "ม.ค.69 (B)" แอปจะแสดงจำนวนรายการใหม่และรายการที่จะเขียนทับก่อน แล้วค่อยกดนำเข้า รายการเดิมที่คุณแก้ไขในไฟล์ (ตรงกันที่วันที่ + ชื่อการค้า + Batch) จะถูกเขียนทับ ไม่เกิดรายการซ้ำ</div>'+
    (seedRows()?'<div class="btns"><button class="btn" id="seedbtn">โหลดข้อมูลตั้งต้นปี 2567–2569 ใหม่</button></div>':'')+
    '<div id="impinfo"></div></div>'+
+   '<div class="panel"><h2>รายการที่ลบล่าสุด (กู้คืนได้)</h2>'+(function(){var t=(db.trash||[]).slice(0,30);if(!t.length)return '<div class="hint">ยังไม่มีรายการที่ลบในเครื่องนี้</div>';
+     return '<div class="hint">เก็บไว้ในเครื่องนี้ กดกู้คืนแล้วรายการจะกลับมาที่ทุกเครื่อง</div>'+t.map(function(x,i){return '<div class="bcard" style="margin-top:8px"><div><b>'+esc(x.rec.trade)+'</b> · '+esc(dshow(x.rec.date))+(x.rec.batch?' · '+esc(x.rec.batch):'')+'</div><div class="hint">ลบเมื่อ '+new Date(x.at).toLocaleString('th-TH')+'</div><button class="btn rs" data-i="'+i+'">กู้คืน</button></div>'}).join('')})()+'</div>'+
    '<div class="panel"><h2>ตรวจหารายการซ้ำ</h2><div class="hint">ถ้าเห็นรายการเดียวกันขึ้นสองอัน (เช่น อันหนึ่งรอผล อีกอันผ่าน) ใช้ปุ่มนี้ตรวจดู</div><div class="btns"><button class="btn" id="dupbtn">ตรวจหารายการซ้ำ</button></div><div id="dupbox"></div></div>'+
    '<div class="panel"><h2>ข้อมูลในเครื่อง</h2><div>มีบันทึก '+db.recs.length+' รายการ</div>'+
    '<div class="hint">ข้อมูลที่เพิ่มหรือแก้ไขจะเก็บไว้ในเบราว์เซอร์ของเครื่องนี้เท่านั้น ไม่ซิงก์ไปเครื่องอื่น และไม่ได้ส่งไปที่ไหน ถ้าล้างข้อมูลเบราว์เซอร์หรือเปลี่ยนเครื่อง ข้อมูลที่เพิ่มเองจะหาย ควรกดสำรองไว้เป็นระยะ'+(stored?'':' (ตอนนี้เบราว์เซอร์ไม่อนุญาตให้บันทึกถาวร)')+'</div>'+
@@ -971,6 +978,8 @@ function renderMore(){
     };fr.readAsText(f);
   };
   var sb=$('#seedbtn');if(sb)sb.onclick=function(){offerImport(seedRows())};
+  $$('.rs').forEach(function(b){b.onclick=function(){var x=(db.trash||[])[+b.dataset.i];if(!x)return;db.trash.splice(+b.dataset.i,1);
+    var r=x.rec;db.tomb=db.tomb.filter(function(t){return t.uid!==r.uid});r.id=db.next++;r.upd=Date.now();db.dirty[r.uid]=1;db.recs.push(r);saveAndSync();toast('กู้คืนแล้ว');renderMore()}});
   $('#dupbtn').onclick=function(){$('#dupbox').innerHTML=dupHtml();wireDup()};
   var ct=null;$('#clr').onclick=function(){var b=this;if(ct){db=emptyDb();saveAndSync();toast('ล้างข้อมูลในเครื่องแล้ว');renderMore();return}b.textContent='แตะอีกครั้งเพื่อยืนยันการล้าง';ct=setTimeout(function(){ct=null;b.textContent='ล้างข้อมูลทั้งหมด'},3000)};
 }
