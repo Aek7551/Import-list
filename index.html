@@ -41,7 +41,10 @@ header{padding:12px 0 6px;display:flex;align-items:baseline;justify-content:spac
 .seg2{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
 .seg2 button,.chk{min-height:44px;border:1.5px solid var(--line);background:var(--bg);color:var(--fg);border-radius:12px;font:inherit;font-weight:600;cursor:pointer}
 .seg2 button[aria-pressed=true]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
-.drow{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end}
+.drow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:end}
+.drow>label{min-width:0}
+.drow input[type=date]{-webkit-appearance:none;appearance:none;display:block;max-width:100%}
+.drow .btn.sm{min-height:48px;padding:0 18px}
 header h1{font-size:19px;margin:0}
 .syn{border:0;background:none;color:var(--muted);font:inherit;font-size:12px;padding:8px 0;cursor:pointer;text-align:right}
 .syn.bad{color:var(--bad);font-weight:700}
