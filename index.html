@@ -70,6 +70,11 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mu
 .bcard{border:1.5px solid var(--line);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:10px;background:var(--bg)}
 .bcard input{background:var(--surface)}
 .bhead{display:flex;align-items:center;justify-content:space-between;font-size:14px;font-weight:600;color:var(--muted)}
+.arow{display:grid;grid-template-columns:1fr 1fr 44px;gap:8px;align-items:center}
+.arow button{height:44px;border:1.5px solid var(--line);border-radius:10px;background:var(--surface);color:var(--muted);font:inherit;font-size:16px;cursor:pointer}
+.qchips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.qc{border:1.5px solid var(--line);background:var(--surface);color:var(--fg);border-radius:999px;padding:6px 12px;font:inherit;font-size:14px;cursor:pointer}
+.qc.pre{border-color:var(--accent);background:var(--accent-soft);color:var(--accent);font-weight:600}
 .bdel{border:0;background:none;color:#b3261e;font:inherit;font-size:14px;font-weight:600;padding:6px 4px;cursor:pointer}
 .three{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .err{color:var(--bad);font-size:13px}
@@ -440,7 +445,7 @@ function closeSheet(){var s=$('.sheetbg');if(s)s.remove()}
 function openSheet(id){
   var r=byId(id);if(!r)return;
   var rows=[['วันที่',dshow(r.date)],['ชื่อการค้า',r.trade],['ชื่อสามัญ',r.common],['ผู้ผลิต',r.maker],['ผู้นำเข้า',r.importer],['ประเภท',TYPES[r.type]],['Batch No.',r.batch,1],['จำนวนรวม',r.qty],['สี',r.color],['pH',r.ph,1],['Density (g/cm³, W/L)',r.dens,1],
-    ['Dilution',r.dil==='pass'?'ผ่าน':r.dil==='fail'?'ไม่ผ่าน':''],['%Ai / ผลวิเคราะห์',r.ai],['วันผลแลปออก',dshow(r.labdate)],['ผลการตรวจสอบ',SMAP[statusKey(r)][0]],['ผู้ตรวจสอบ',r.insp],['หมายเหตุ',r.note],['ชุด',r.g]];
+    ['Dilution',r.dil==='pass'?'ผ่าน':r.dil==='fail'?'ไม่ผ่าน':''],['%Ai / ผลวิเคราะห์',r.ai,1],['วันผลแลปออก',dshow(r.labdate)],['ผลการตรวจสอบ',SMAP[statusKey(r)][0]],['ผู้ตรวจสอบ',r.insp],['หมายเหตุ',r.note],['ชุด',r.g]];
   var bg=document.createElement('div');bg.className='sheetbg';
   bg.innerHTML='<div class="sheet"><dl>'+rows.filter(function(x){return x[1]}).map(function(x){return '<dt>'+x[0]+'</dt><dd>'+(x[2]?esc(x[1]).replace(/ \/ /g,'<br>'):esc(x[1]))+'</dd>'}).join('')+'</dl>'+
    '<div class="btns"><button class="btn pri" id="s_edit">แก้ไข</button><button class="btn" id="s_dup">ทำซ้ำ</button></div>'+
@@ -506,6 +511,50 @@ function drawBatches(rows){
   $('#bwrap').innerHTML=rows.map(function(b,i){return bcardHtml(b,i,rows.length>1)}).join('');
   $$('.bdel').forEach(function(btn,i){btn.onclick=function(){var cur=$$('.bcard').map(function(c){var q=function(n){return c.querySelector('[data-b='+n+']').value.trim()};return {id:q('id'),n:q('n'),u:q('u'),ph:q('ph'),dens:q('dens')}});cur.splice(i,1);drawBatches(cur)}});
 }
+/* ---- ผลวิเคราะห์หลายค่า: เก็บเป็น "ชื่อ = ค่า / ชื่อ = ค่า" ---- */
+function parseAi(s){
+  s=String(s||'').replace(/\n/g,' / ').trim();if(!s)return [];
+  var re=/([^\s=\/,;]+?)\s*=\s*([<>]?\s*[\d.,]+[^\s\/,;]*)|([A-Za-z][\w.]*)\s*([<>]\s*[\d.,]+)/g,m,out=[],last=0,rest='';
+  while((m=re.exec(s))){rest+=s.slice(last,m.index);last=re.lastIndex;
+    if(m[1]!=null)out.push({n:m[1].replace(/\.$/,''),v:m[2].replace(/\s+/g,'')});else out.push({n:m[3],v:m[4].replace(/\s+/g,'')})}
+  rest+=s.slice(last);
+  if(!out.length||rest.replace(/[\s\/,;]+/g,'')!=='')return [{n:'',v:s}];
+  return out;
+}
+function serializeAi(rows){return rows.filter(function(r){return r.v}).map(function(r){return r.n?r.n+' = '+r.v:r.v}).join(' / ')}
+function aiStats(){
+  if(aiStats.c&&aiStats.k===db.recs.length)return aiStats.c;
+  var cnt={},disp={};
+  db.recs.forEach(function(r){if(!r.ai)return;var p=parseAi(r.ai);if(p.length===1&&!p[0].n)return;
+    p.forEach(function(x){var k=x.n.toLowerCase();cnt[k]=(cnt[k]||0)+1;var d=disp[k]=disp[k]||{};d[x.n]=(d[x.n]||0)+1})});
+  var top=Object.keys(cnt).sort(function(a,b){return cnt[b]-cnt[a]}).slice(0,14).map(function(k){var d=disp[k];return Object.keys(d).sort(function(a,b){return d[b]-d[a]})[0]});
+  aiStats.k=db.recs.length;return aiStats.c=top;
+}
+function aiNamesFor(trade,common){
+  var t=(trade||'').trim().toLowerCase(),c=(common||'').trim().toLowerCase(),pick=function(f){
+    var rs=sortedRecs().filter(function(x){return x.ai&&f(x)});
+    for(var i=0;i<rs.length;i++){var p=parseAi(rs[i].ai);if(!(p.length===1&&!p[0].n))return p.map(function(x){return x.n})}return null};
+  return (t&&pick(function(x){return (x.trade||'').trim().toLowerCase()===t}))||(c&&pick(function(x){return (x.common||'').trim().toLowerCase()===c}))||null;
+}
+function readAi(){return $$('.arow').map(function(r){return {n:r.querySelector('[data-a=n]').value.trim(),v:r.querySelector('[data-a=v]').value.trim()}})}
+function drawAi(rows){
+  $('#awrap').innerHTML=rows.map(function(r,i){return '<div class="arow"><input class="fld" data-a="n" list="dl_aname" autocomplete="off" autocapitalize="off" placeholder="ชื่อค่า เช่น pH, TN" value="'+esc(r.n)+'"><input class="fld" data-a="v" inputmode="decimal" autocomplete="off" placeholder="ค่า" value="'+esc(r.v)+'"><button type="button" data-i="'+i+'" aria-label="ลบ">✕</button></div>'}).join('');
+  $$('#awrap button').forEach(function(b){b.onclick=function(){var cur=readAi();cur.splice(+b.dataset.i,1);drawAi(cur);drawAiChips()}});
+  drawAiChips();
+}
+function drawAiChips(){
+  var cur=readAi(),have={};cur.forEach(function(r){have[r.n.toLowerCase()]=1});
+  var prev=aiNamesFor($('#f_trade').value,$('#f_common').value),h='';
+  if(prev){var miss=prev.filter(function(n){return !have[n.toLowerCase()]});
+    if(miss.length)h+='<button type="button" class="qc pre" id="aprev">ใช้ค่าเดิมของสินค้านี้: '+esc(prev.join(' · '))+'</button>'}
+  aiStats().forEach(function(n){if(!have[n.toLowerCase()])h+='<button type="button" class="qc" data-n="'+esc(n)+'">+ '+esc(n)+'</button>'});
+  $('#achips').innerHTML=h;
+  var ap=$('#aprev');if(ap)ap.onclick=function(){
+    var c=readAi().filter(function(r){return r.n||r.v}),hv={};c.forEach(function(r){hv[r.n.toLowerCase()]=1});
+    prev.forEach(function(n){if(!hv[n.toLowerCase()])c.push({n:n,v:''})});drawAi(c);
+    var f=$$('#awrap [data-a=v]').filter(function(i){return !i.value})[0];if(f)f.focus()};
+  $$('#achips [data-n]').forEach(function(b){b.onclick=function(){var c=readAi().filter(function(r){return r.n||r.v});c.push({n:b.dataset.n,v:''});drawAi(c);var v=$$('#awrap [data-a=v]');v[v.length-1].focus()}});
+}
 function renderForm(rec){
   editing=rec&&rec.id?rec.id:null;
   var r=rec||{g:'A',date:today(),type:2,dil:'',res:'',trade:'',common:'',maker:'',importer:'',batch:'',qty:'',color:'',ph:'',dens:'',ai:'',labdate:'',insp:'',note:''};
@@ -525,7 +574,7 @@ function renderForm(rec){
    '<div class="panel"><h2>ผลการตรวจสอบ</h2>'+
    fld('color','สี',r.color,'list="dl_color"')+
    '<label class="f">Dilution'+chips('dil',[['','ไม่ระบุ'],['pass','ผ่าน'],['fail','ไม่ผ่าน']],form.dil)+'</label>'+
-   fld('ai','%Ai / ผลวิเคราะห์',r.ai)+
+   '<div class="f">%Ai / ผลวิเคราะห์ (กรอกได้หลายค่า)<div id="awrap" style="display:grid;gap:8px;margin-top:6px"></div><div class="qchips" id="achips"></div><button class="btn" type="button" id="aadd">+ เพิ่มค่า</button></div>'+
    '<label class="f">วันผลแลปออก<input class="fld" id="f_labdate" type="date" value="'+esc(r.labdate)+'"></label>'+
    '<label class="f">ผลการตรวจสอบ'+chips('res',[['','ยังไม่ระบุ'],['pass','ผ่าน'],['fail','ไม่ผ่าน']],form.res,'res')+'</label>'+
    fld('insp','ผู้ตรวจสอบ',r.insp,'list="dl_insp"')+'</div>'+
@@ -534,8 +583,11 @@ function renderForm(rec){
    '<div class="hint">ถ้าหมายเหตุมีคำว่า "คำขอส่งวิเคราะห์" แต่ยังไม่มีเลขที่คำขอ รายการจะแสดงเป็น "รอผล" เมื่อได้เลขที่แล้วให้พิมพ์ต่อท้าย เช่น "คำขอส่งวิเคราะห์ 123-69"</div>'+
    '<label class="f">ชุดบันทึก'+chips('g',[['A','A'],['B','B']],form.g)+'</label>'+
    '<div class="err" id="ferr"></div></div>'+
-   dl('dl_trade','trade')+dl('dl_common','common')+dl('dl_maker','maker')+dl('dl_importer','importer')+dl('dl_color','color')+dl('dl_insp','insp')+'<datalist id="dl_unit"><option value="ถัง"><option value="กระสอบ"><option value="กล่อง"><option value="ลัง"></datalist>';
+   dl('dl_trade','trade')+dl('dl_common','common')+dl('dl_maker','maker')+dl('dl_importer','importer')+dl('dl_color','color')+dl('dl_insp','insp')+'<datalist id="dl_aname">'+aiStats().map(function(n){return '<option value="'+esc(n)+'">'}).join('')+'</datalist><datalist id="dl_unit"><option value="ถัง"><option value="กระสอบ"><option value="กล่อง"><option value="ลัง"></datalist>';
   drawBatches(parseBatches(r));
+  (function(){var p=parseAi(r.ai);drawAi(p.length?p:[{n:'',v:''}])})();
+  $('#aadd').onclick=function(){var c=readAi();c.push({n:'',v:''});drawAi(c);var v=$$('#awrap [data-a=n]');v[v.length-1].focus()};
+  $('#f_common').addEventListener('input',drawAiChips);$('#f_trade').addEventListener('input',drawAiChips);
   $('#badd').onclick=function(){var cur=readBatchesAll();cur.push({id:'',n:'',u:(cur.length&&cur[cur.length-1].u)||'ถัง',ph:'',dens:''});drawBatches(cur);var cs=$$('.bcard');cs[cs.length-1].querySelector('input').focus()};
   $$('.seg').forEach(function(sg){sg.onclick=function(e){var b=e.target.closest('button');if(!b)return;form[sg.dataset.name]=sg.dataset.name==='type'?+b.dataset.v:b.dataset.v;$$('button',sg).forEach(function(x){x.setAttribute('aria-pressed',x===b)})}});
   $('#req').onclick=function(){var n=$('#f_note');if(!/คำขอส่งวิเคราะห์/.test(n.value))n.value=(n.value?n.value+' ':'')+'คำขอส่งวิเคราะห์'};
@@ -557,7 +609,7 @@ $('#fsave').onclick=function(){
   var g=function(k){return $('#f_'+k).value.trim()};
   if(!g('trade')||!g('date')){$('#ferr').textContent='กรอกวันที่และชื่อการค้าก่อนบันทึก';return}
   var sb=serializeBatches(readBatches());
-  var o={g:form.g,date:g('date'),trade:g('trade'),common:g('common'),maker:g('maker'),importer:g('importer'),type:form.type,batch:sb.batch,qty:g('qty'),color:g('color'),ph:sb.ph,dens:sb.dens,dil:form.dil,ai:g('ai'),labdate:g('labdate'),res:form.res,insp:g('insp'),note:g('note')};
+  var o={g:form.g,date:g('date'),trade:g('trade'),common:g('common'),maker:g('maker'),importer:g('importer'),type:form.type,batch:sb.batch,qty:g('qty'),color:g('color'),ph:sb.ph,dens:sb.dens,dil:form.dil,ai:serializeAi(readAi()),labdate:g('labdate'),res:form.res,insp:g('insp'),note:g('note')};
   if(editing){var r=byId(editing);F.forEach(function(k){r[k]=o[k]});r.upd=Date.now();db.dirty[r.uid]=1}
   else{o.id=db.next++;o.uid=newUid();o.upd=Date.now();db.dirty[o.uid]=1;db.recs.push(o)}
   saveAndSync();flt.lim=50;go('list');toast('บันทึกแล้ว');
@@ -640,7 +692,7 @@ function monthSheet(rs,g){g=g||'A';
     [H(''),H(''),H(''),H(''),H(''),H(''),H(''),H(''),H(''),H(''),H('g/cm3, W/L'),H('ผ่าน'),H('ไม่ผ่าน',7),H(''),H('วันผลออก'),H('ผ่าน'),H('ไม่ผ่าน'),H(''),H('')]];
   /* ช่องว่างในตารางต้นฉบับใส่ "_" */
   rs.forEach(function(r){var C=function(v){return {v:v==null?'':v,s:8}},U=function(v){return {v:v==null||String(v).trim()===''?'_':v,s:8}},K=function(on){return {v:on?'√':'_',s:on?9:8}};
-    rows.push([C(dshow(r.date)),C(r.trade),U(r.common),U(r.maker),U(r.importer),C(TYPES[r.type]),C(nl(r.batch)),C(r.qty),U(r.color),U(nl(r.ph)),U(nl(r.dens)),K(r.dil==='pass'),K(r.dil==='fail'),U(r.ai),U(dshow(r.labdate)),K(r.res==='pass'),K(r.res==='fail'),C(r.insp),{v:r.note==null?'':r.note,s:10}])});
+    rows.push([C(dshow(r.date)),C(r.trade),U(r.common),U(r.maker),U(r.importer),C(TYPES[r.type]),C(nl(r.batch)),C(r.qty),U(r.color),U(nl(r.ph)),U(nl(r.dens)),K(r.dil==='pass'),K(r.dil==='fail'),U(nl(r.ai)),U(dshow(r.labdate)),K(r.res==='pass'),K(r.res==='fail'),C(r.insp),{v:r.note==null?'':r.note,s:10}])});
   var merges=['A1:N1'];['A','B','C','D','E','F','G','H','I','J','N','R','S'].forEach(function(c){merges.push(c+'2:'+c+'3')});merges.push('L2:M2','P2:Q2');
   var mg=g==='A'?{ml:0.59,mr:0.24,mt:0.75,mb:0.35,scale:75}:{ml:0.6,mr:0.24,mt:0.75,mb:0.35,scale:90};
   return sheetXml(rows,WID[g],merges,1,{heights:{1:39.75,2:20.4},rh:21,zoom:90,scale:mg.scale,ml:mg.ml,mr:mg.mr,mt:mg.mt,mb:mg.mb,mh:0.31,mf:0.31,tab:'FF00B0F0',hf:true,drawing:true,af:'F1:F'+(3+rs.length)});
@@ -721,6 +773,110 @@ function offerImport(rows){
     saveAndSync();toast('นำเข้า '+pend.nw.length+' รายการ');renderMore()};
   var b2=$('#i2');if(b2){var d2=null;b2.onclick=function(){var b=this;if(d2){addRows(pend.rows,true);saveAndSync();toast('แทนที่ข้อมูลแล้ว');renderMore();return}b.textContent='แตะอีกครั้งเพื่อยืนยัน';d2=setTimeout(function(){d2=null;b.textContent='แทนที่ทั้งหมด'},3000)}}
 }
+/* ---------- นำเข้าจากไฟล์ Excel (.xlsx) โดยตรง ---------- */
+function inflateRaw(u8){
+  if(typeof DecompressionStream==='undefined')return Promise.reject(new Error('nostream'));
+  var ds=new DecompressionStream('deflate-raw'),w=ds.writable.getWriter();w.write(u8);w.close();
+  return new Response(ds.readable).arrayBuffer().then(function(b){return new Uint8Array(b)});
+}
+function readZip(buf){
+  var u=new Uint8Array(buf),dv=new DataView(buf),i=u.length-22;
+  while(i>=0&&dv.getUint32(i,true)!==0x06054b50)i--;
+  if(i<0)throw new Error('notzip');
+  var n=dv.getUint16(i+10,true),off=dv.getUint32(i+16,true),ents={},dec=new TextDecoder();
+  for(var k=0;k<n;k++){
+    var meth=dv.getUint16(off+10,true),csz=dv.getUint32(off+20,true),nl2=dv.getUint16(off+28,true),el=dv.getUint16(off+30,true),cl=dv.getUint16(off+32,true),lo=dv.getUint32(off+42,true);
+    var name=dec.decode(u.subarray(off+46,off+46+nl2));
+    ents[name]={meth:meth,csz:csz,lo:lo};off+=46+nl2+el+cl;
+  }
+  return {get:function(name){
+    var e=ents[name];if(!e)return Promise.resolve(null);
+    var ln=dv.getUint16(e.lo+26,true),le=dv.getUint16(e.lo+28,true),st=e.lo+30+ln+le,d=u.subarray(st,st+e.csz);
+    return (e.meth===0?Promise.resolve(d):inflateRaw(d)).then(function(b){return dec.decode(b)});
+  },has:function(n){return !!ents[n]}};
+}
+function xmlDoc(t){return new DOMParser().parseFromString(t,'application/xml')}
+function xcol(ref){var m=ref.match(/^([A-Z]+)/)[1],n=0;for(var i=0;i<m.length;i++)n=n*26+m.charCodeAt(i)-64;return n-1}
+function xrowNo(ref){return +ref.replace(/^[A-Z]+/,'')}
+function qClean(v){
+  if(v==null)return'';if(typeof v==='object')v=v.y+'-'+('0'+v.m).slice(-2)+'-'+('0'+v.d).slice(-2)+' 00:00:00';var s=String(v).replace(/ /g,' ').trim();
+  s=s.replace(/[ \t]*\r?\n[ \t]*/g,' / ').replace(/\s{2,}/g,' ').replace(/^[ \/]+|[ \/]+$/g,'');
+  return ['_','-','−','–','—','/'].indexOf(s)>=0?'':s;
+}
+function qDate(v,mon,yc){
+  if(v==null||['','_','-'].indexOf(String(v).trim())>=0)return ['',true];
+  var y,m,d;
+  if(typeof v==='object'){y=v.y;m=v.m;d=v.d}
+  else{var raw=String(v).trim(),mm=raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+    if(mm){y=+mm[1];m=+mm[2];d=+mm[3]}
+    else{raw=raw.replace(/^(\d{1,2})\/(\d{2})(\d{2})$/,'$1/$2/$3').replace(/[\/.\-]{2,}/g,'/');
+      mm=raw.match(/^(\d{1,3})\s*[\/.\-]\s*(\d{1,3})\s*[\/.\-]\s*(\d{2,4})/);if(!mm)return ['',false];d=+mm[1];m=+mm[2];y=+mm[3]}}
+  if(y<100)y+=2500;
+  if(y>2400)y-=543;else if(y<2000&&mon==null)y=1957+y%100;
+  var ok=true;if(mon!=null&&(m!==mon||y!==yc)){ok=false;m=mon;y=yc}
+  var dt=new Date(Date.UTC(y,m-1,d));if(dt.getUTCFullYear()!==y||dt.getUTCMonth()!==m-1||dt.getUTCDate()!==d)return ['',false];
+  return [dt.toISOString().slice(0,10),ok];
+}
+function isDateFmt(id,custom){
+  if((id>=14&&id<=22)||(id>=27&&id<=36)||(id>=45&&id<=47)||(id>=50&&id<=58))return true;
+  var f=custom[id];if(!f)return false;f=f.replace(/"[^"]*"|\[[^\]]*\]|\\./g,'');return /[dmyDMY]/.test(f)&&!/^[#0.,%\s]*$/.test(f);
+}
+var TH_M={'ม.ค.':1,'ก.พ.':2,'มี.ค.':3,'เม.ย.':4,'พ.ค.':5,'มิ.ย.':6,'ก.ค.':7,'ส.ค.':8,'ก.ย.':9,'ต.ค.':10,'พ.ย.':11,'ธ.ค.':12};
+function qType(s){s=s||'';var u=s.toUpperCase();if(s.indexOf('วัตถุดิบ')>=0)return 1;if(u.indexOf('BULK')>=0)return 2;if(u.indexOf('FG')>=0)return 3;if(s.indexOf('ปั่นผสม')>=0)return 4;return 5}
+function parseXlsx(buf){
+  var z=readZip(buf),T=function(n){return z.get(n)};
+  return Promise.all([T('xl/workbook.xml'),T('xl/_rels/workbook.xml.rels'),T('xl/sharedStrings.xml'),T('xl/styles.xml')]).then(function(a){
+    if(!a[0])throw new Error('notxlsx');
+    var wbd=xmlDoc(a[0]),rels={};
+    if(a[1])Array.prototype.forEach.call(xmlDoc(a[1]).getElementsByTagName('Relationship'),function(r){rels[r.getAttribute('Id')]=r.getAttribute('Target')});
+    var sst=[];if(a[2])Array.prototype.forEach.call(xmlDoc(a[2]).getElementsByTagName('si'),function(si){sst.push(Array.prototype.map.call(si.getElementsByTagName('t'),function(t){return t.textContent}).join(''))});
+    var custom={},xfDate=[];
+    if(a[3]){var sd=xmlDoc(a[3]);Array.prototype.forEach.call(sd.getElementsByTagName('numFmt'),function(n){custom[+n.getAttribute('numFmtId')]=n.getAttribute('formatCode')});
+      var cx=sd.getElementsByTagName('cellXfs')[0];if(cx)Array.prototype.forEach.call(cx.getElementsByTagName('xf'),function(x){xfDate.push(isDateFmt(+x.getAttribute('numFmtId'),custom))})}
+    var sheets=[];
+    Array.prototype.forEach.call(wbd.getElementsByTagName('sheet'),function(sh){
+      var rid=sh.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','id')||sh.getAttribute('r:id');
+      var tg=rels[rid]||'';tg=tg.replace(/^\//,'');if(tg.indexOf('xl/')!==0)tg='xl/'+tg;
+      var nm=sh.getAttribute('name');var m=nm.trim().match(/^(.+?)\s*(\d{2})\s*\(([AB])\)/);if(!m)return;
+      var mon=TH_M[m[1].replace(/ /g,'').replace(/\.$/,'')+'.'];if(!mon)return;
+      sheets.push({name:nm,path:tg,mon:mon,yr:1957+(+m[2]),grp:m[3]});
+    });
+    return Promise.all(sheets.map(function(sh){return z.get(sh.path)})).then(function(xs){
+      var recs=[],info={sheets:sheets.length,fixed:0};
+      sheets.forEach(function(sh,si){
+        if(!xs[si])return;var d=xmlDoc(xs[si]);
+        Array.prototype.forEach.call(d.getElementsByTagName('row'),function(row){
+          var rn=+row.getAttribute('r');if(rn<4)return;var v=[];
+          Array.prototype.forEach.call(row.getElementsByTagName('c'),function(c){
+            var ref=c.getAttribute('r'),t=c.getAttribute('t'),vv=c.getElementsByTagName('v')[0],val=null;
+            if(t==='inlineStr')val=Array.prototype.map.call(c.getElementsByTagName('t'),function(x){return x.textContent}).join('');
+            else if(vv){var tx=vv.textContent;
+              if(t==='s')val=sst[+tx];else if(t==='str'||t==='e')val=tx;else if(t==='b')val=tx==='1'?'TRUE':'FALSE';
+              else{var num=parseFloat(tx),sidx=+c.getAttribute('s')||0;
+                if(xfDate[sidx]){var dt=new Date(Math.round((num-25569)*86400000));val={y:dt.getUTCFullYear(),m:dt.getUTCMonth()+1,d:dt.getUTCDate()}}
+                else val=String(num)}}
+            v[xcol(ref)]=val;
+          });
+          for(var q=0;q<24;q++)if(v[q]===undefined)v[q]=null;
+          var empty=true;for(var e=0;e<19;e++){var x=v[e];if(x!=null&&['','_'].indexOf(String(typeof x==='object'?'d':x).trim())<0){empty=false;break}}
+          if(empty)return;
+          if(!qClean(v[1])&&!qClean(v[2]))return;
+          var dd=qDate(v[0],sh.mon,sh.yr);if(!dd[1])info.fixed++;
+          var lb=qDate(v[14],null,0);
+          var mark=function(x){return ['√','✓','/','✔'].indexOf(x==null||typeof x==='object'?'':String(x).trim())>=0};
+          var note=qClean(v[18]);
+          if(!lb[1]&&qClean(v[14]))note=(note+' | แลป: '+qClean(v[14])).replace(/^[ |]+|[ |]+$/g,'');
+          var extra=[19,20,21,22,23].map(function(k){return qClean(v[k])}).filter(Boolean);
+          if(extra.length)note=(note+' | '+extra.join(' ')).replace(/^[ |]+|[ |]+$/g,'');
+          recs.push([sh.grp,dd[0],qClean(v[1]),qClean(v[2]),qClean(v[3]),qClean(v[4]),qType(qClean(v[5])),qClean(v[6]),qClean(v[7]),qClean(v[8]),qClean(v[9]),qClean(v[10]),
+            mark(v[11])?'pass':(mark(v[12])?'fail':''),qClean(v[13]),lb[0],mark(v[15])?'pass':(mark(v[16])?'fail':''),
+            qClean(v[17]).replace(/\s*\/\s*/g,'/').replace('Tccc','TCCC'),note]);
+        });
+      });
+      info.rows=recs;return info;
+    });
+  });
+}
 function renderMore(){
   var ms=months().reverse();
   app.innerHTML=
@@ -735,7 +891,7 @@ function renderMore(){
    '<div class="hint">ได้ไฟล์ที่แยกชีตตามเดือนและชุด (A)/(B) แบบเดียวกับไฟล์เดิม พร้อมชีตสรุปรายเดือน</div></div>'+
    '<div class="panel"><h2>สำรอง / นำเข้าข้อมูล</h2>'+
    '<div class="btns"><button class="btn" id="bk" '+(db.recs.length?'':'disabled')+'>ดาวน์โหลดไฟล์สำรอง (.json)</button></div>'+
-   '<label class="f">นำเข้าจากไฟล์ .json<input id="imp" type="file" accept=".json,application/json" style="height:auto;padding:10px"></label>'+
+   '<label class="f">นำเข้าจากไฟล์ Excel (.xlsx) หรือไฟล์สำรอง (.json)<input id="imp" type="file" accept=".xlsx,.json,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" style="height:auto;padding:10px"></label><div class="hint">ไฟล์ Excel ต้องเป็นฟอร์ม FM-QC-04 ที่ชีตชื่อแบบ "ม.ค.69 (A)" "ม.ค.69 (B)" แอปจะแสดงจำนวนรายการใหม่ก่อน แล้วค่อยกดเพิ่ม รายการที่ซ้ำกับที่มีอยู่จะถูกข้าม</div>'+
    (seedRows()?'<div class="btns"><button class="btn" id="seedbtn">โหลดข้อมูลตั้งต้นปี 2567–2569 ใหม่</button></div>':'')+
    '<div id="impinfo"></div></div>'+
    '<div class="panel"><h2>ข้อมูลในเครื่อง</h2><div>มีบันทึก '+db.recs.length+' รายการ</div>'+
@@ -749,7 +905,17 @@ function renderMore(){
   $('#bk').onclick=function(){var o={format:'qc-fm04',fields:F.concat(['uid','upd']),rows:db.recs.map(function(r){return F.map(function(k){return r[k]}).concat([r.uid,r.upd])})};
     download(new Blob([JSON.stringify(o)],{type:'application/json'}),'qc-fm04-backup-'+today()+'.json');toast('กำลังดาวน์โหลดไฟล์')};
   $('#imp').onchange=function(){
-    var f=this.files[0];if(!f)return;var fr=new FileReader();
+    var f=this.files[0];if(!f)return;
+    if(/\.xlsx$/i.test(f.name)){
+      $('#impinfo').innerHTML='<div class="hint">กำลังอ่านไฟล์…</div>';
+      f.arrayBuffer().then(parseXlsx).then(function(info){
+        if(!info.rows.length){$('#impinfo').innerHTML='<div class="err">ไม่พบรายการ (ต้องมีชีตชื่อแบบ "ม.ค.69 (A)")</div>';return}
+        offerImport(info.rows);
+        $('#impinfo').insertAdjacentHTML('afterbegin','<div class="hint">อ่านจาก '+info.sheets+' ชีต'+(info.fixed?' · แก้วันที่ที่พิมพ์ผิดให้ '+info.fixed+' แถว':'')+'</div>');
+      }).catch(function(e){$('#impinfo').innerHTML='<div class="err">'+(e&&e.message==='nostream'?'เบราว์เซอร์นี้อ่านไฟล์ Excel โดยตรงไม่ได้ ให้ใช้ไฟล์ .json แทน':'อ่านไฟล์ Excel ไม่ได้ (ต้องเป็นไฟล์ .xlsx ของฟอร์ม FM-QC-04)')+'</div>'});
+      return;
+    }
+    var fr=new FileReader();
     fr.onload=function(){
       try{var j=JSON.parse(fr.result);if(!j||j.format!=='qc-fm04'||!j.rows)throw 0;offerImport(j.rows)}
       catch(e){$('#impinfo').innerHTML='<div class="err">ไฟล์นี้ไม่ใช่ไฟล์ข้อมูลของแอปนี้</div>'}
