@@ -63,6 +63,11 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mu
 .row:first-child{border-top:0}
 .row .r1{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
 .row b{font-weight:700;overflow-wrap:anywhere}
+.row.newsub{box-shadow:inset 4px 0 0 #e0a100}
+.row.newsub{background:#fff3cd}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .row.newsub{background:#3a3116}:root:not([data-theme="light"]) .newtag{background:#8a6a12;color:#fff6d6}}
+:root[data-theme="dark"] .row.newsub{background:#3a3116}:root[data-theme="dark"] .newtag{background:#8a6a12;color:#fff6d6}
+.newtag{flex:none;font-size:12px;font-weight:700;color:#7a5200;background:#ffd966;border-radius:999px;padding:1px 8px;margin-left:6px}
 .row .r2{font-size:14px;color:var(--muted);overflow-wrap:anywhere}
 .row .r3{font-size:13px;color:var(--muted);display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:2px}
 .badge{flex:none;font-size:12px;font-weight:700;border-radius:999px;padding:2px 10px;white-space:nowrap}
@@ -442,14 +447,18 @@ function renderList(){
   $('#ftog').onclick=function(){openF=!openF;renderList()};
   draw();
 }
+function nk(r){var f=function(v){return (v||'').replace(/\s+/g,' ').trim().toLowerCase()};return f(r.trade)?f(r.trade)+'|'+f(r.common):''}
+function firstMap(){var m={},o=db.recs.slice().sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:a.id-b.id});
+  o.forEach(function(r){var k=nk(r);if(k&&!(k in m))m[k]=r.id});return m}
 function draw(){
   var n=activeCount();$('#fcount').textContent='ค้นหา'+(n?' ('+n+' ตัวกรอง)':'');
   var all=sortedRecs().filter(function(r){return match(r)}), show=all.slice(0,flt.lim);
   $('#cnt').textContent=db.recs.length?('พบ '+all.length+' จาก '+db.recs.length+' รายการ'):'';
   if(!db.recs.length){$('#res').innerHTML='<div class="list"><div class="empty">ยังไม่มีบันทึก<br>แตะ "เพิ่ม" เพื่อบันทึกรายการแรก หรือโหลดข้อมูลตั้งต้นปี 2567–2569</div><div class="btns" style="padding:0 14px 16px"><button class="btn pri" id="goimp">โหลดข้อมูลตั้งต้นปี 2567–2569</button></div></div>';$('#goimp').onclick=function(){var rows=seedRows();if(rows){addRows(rows,true);saveAndSync();renderList()}else go('more')};return}
   if(!all.length){$('#res').innerHTML='<div class="list"><div class="empty">ไม่พบรายการที่ตรงกับเงื่อนไข</div></div>';return}
-  $('#res').innerHTML='<div class="list">'+show.map(function(r){
-    return '<button class="row" data-id="'+r.id+'"><div class="r1"><b>'+hl(r.trade,flt.trade)+'</b>'+badge(r)+'</div>'+
+  var FM=firstMap();
+  $('#res').innerHTML='<div class="list">'+show.map(function(r){var nw=FM[nk(r)]===r.id;
+    return '<button class="row'+(nw?' newsub':'')+'" data-id="'+r.id+'"><div class="r1"><span><b>'+hl(r.trade,flt.trade)+'</b>'+(nw?'<span class="newtag">สารใหม่</span>':'')+'</span>'+badge(r)+'</div>'+
       (r.common?'<div class="r2">'+hl(r.common,flt.common)+'</div>':'')+
       (flt.maker.trim()&&r.maker?'<div class="r2">ผู้ผลิต: '+hl(r.maker,flt.maker)+'</div>':'')+
       (flt.importer.trim()&&r.importer?'<div class="r2">ผู้นำเข้า: '+hl(r.importer,flt.importer)+'</div>':'')+
@@ -465,8 +474,9 @@ function openSheet(id){
   var r=byId(id);if(!r)return;
   var rows=[['วันที่',dshow(r.date)],['ชื่อการค้า',r.trade],['ชื่อสามัญ',r.common],['ผู้ผลิต',r.maker],['ผู้นำเข้า',r.importer],['ประเภท',TYPES[r.type]],['Batch No.',r.batch,1],['จำนวนรวม',r.qty],['สี',r.color],['pH',r.ph,1],['Density (g/cm³, W/L)',r.dens,1],
     ['Dilution',r.dil==='pass'?'ผ่าน':r.dil==='fail'?'ไม่ผ่าน':''],['%Ai / ผลวิเคราะห์',r.ai,1],['วันผลแลปออก',dshow(r.labdate)],['ผลการตรวจสอบ',SMAP[statusKey(r)][0]],['ผู้ตรวจสอบ',r.insp],['หมายเหตุ',r.note],['ชุด',r.g]];
+  var isNew=firstMap()[nk(r)]===r.id;
   var bg=document.createElement('div');bg.className='sheetbg';
-  bg.innerHTML='<div class="sheet"><dl>'+rows.filter(function(x){return x[1]}).map(function(x){return '<dt>'+x[0]+'</dt><dd>'+(x[2]?esc(x[1]).replace(/ \/ /g,'<br>'):esc(x[1]))+'</dd>'}).join('')+'</dl>'+
+  bg.innerHTML='<div class="sheet">'+(isNew?'<div><span class="newtag" style="margin:0 0 8px">สารใหม่ · ตัวแรกในประวัติ</span></div>':'')+'<dl>'+rows.filter(function(x){return x[1]}).map(function(x){return '<dt>'+x[0]+'</dt><dd>'+(x[2]?esc(x[1]).replace(/ \/ /g,'<br>'):esc(x[1]))+'</dd>'}).join('')+'</dl>'+
    '<div class="btns"><button class="btn pri" id="s_edit">แก้ไข</button><button class="btn" id="s_dup">ทำซ้ำ</button></div>'+
    '<div class="btns"><button class="btn danger" id="s_del">ลบรายการนี้</button><button class="btn" id="s_close">ปิด</button></div></div>';
   document.body.appendChild(bg);
