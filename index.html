@@ -448,8 +448,9 @@ function renderList(){
   draw();
 }
 function nk(r){var f=function(v){return (v||'').replace(/\s+/g,' ').trim().toLowerCase()};return f(r.trade)?f(r.trade)+'|'+f(r.common):''}
-function firstMap(){var m={},o=db.recs.slice().sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:a.id-b.id});
-  o.forEach(function(r){var k=nk(r);if(k&&!(k in m))m[k]=r.id});return m}
+function firstMap(){var m={},c={};
+  db.recs.forEach(function(r){var k=nk(r);if(k){c[k]=(c[k]||0)+1;m[k]=r.id}});
+  Object.keys(m).forEach(function(k){if(c[k]!==1)delete m[k]});return m}
 function draw(){
   var n=activeCount();$('#fcount').textContent='ค้นหา'+(n?' ('+n+' ตัวกรอง)':'');
   var all=sortedRecs().filter(function(r){return match(r)}), show=all.slice(0,flt.lim);
