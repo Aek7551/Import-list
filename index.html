@@ -447,7 +447,7 @@ function renderList(){
   $('#ftog').onclick=function(){openF=!openF;renderList()};
   draw();
 }
-function nk(r){var f=function(v){return (v||'').replace(/\s+/g,' ').trim().toLowerCase()};return f(r.trade)?f(r.trade)+'|'+f(r.common):''}
+function nk(r){var f=function(v){return (v||'').toLowerCase().replace(/\s+/g,'').replace(/\*+/g,'*')};return f(r.trade)?f(r.trade)+'|'+f(r.common):''}
 function firstMap(){var m={},c={};
   db.recs.forEach(function(r){var k=nk(r);if(k){c[k]=(c[k]||0)+1;m[k]=r.id}});
   Object.keys(m).forEach(function(k){if(c[k]!==1)delete m[k]});return m}
