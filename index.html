@@ -630,6 +630,17 @@ function renderForm(rec){
     ['common','maker','importer'].forEach(function(k){var e=$('#f_'+k);if(!e.value)e.value=m[k]||''});
     form.type=m.type;$$('.seg[data-name=type] button').forEach(function(x){x.setAttribute('aria-pressed',x.dataset.v==String(m.type))});
   };
+  var allTr=$('#dl_trade').innerHTML;
+  function tradesFor(c){if(!(c||'').trim())return [];var k=nk({trade:'x',common:c}),seen={},out=[];
+    sortedRecs().forEach(function(x){if(x.trade&&!seen[x.trade]&&nk({trade:'x',common:x.common})===k){seen[x.trade]=1;out.push(x)}});return out}
+  $('#f_common').addEventListener('input',function(){var t=tradesFor(this.value);$('#dl_trade').innerHTML=t.length?t.map(function(x){return '<option value="'+esc(x.trade)+'">'}).join(''):allTr});
+  $('#f_common').addEventListener('change',function(){
+    if(editing)return;var t=tradesFor(this.value);if(!t.length||$('#f_trade').value.trim())return;
+    if(t.length===1){var m=t[0];$('#f_trade').value=m.trade;
+      ['maker','importer'].forEach(function(k){var e=$('#f_'+k);if(!e.value)e.value=m[k]||''});
+      form.type=m.type;$$('.seg[data-name=type] button').forEach(function(x){x.setAttribute('aria-pressed',x.dataset.v==String(m.type))});drawAiChips();toast('เติมชื่อการค้าให้แล้ว')}
+    else{toast('พบ '+t.length+' ชื่อการค้า แตะช่องชื่อการค้าเพื่อเลือก')}
+  });
   app.onkeydown=function(e){
     if(e.key!=='Enter'||!e.target.classList||!e.target.classList.contains('fld'))return;
     e.preventDefault();var l=$$('.fld'),i=l.indexOf(e.target);
