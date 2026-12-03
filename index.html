@@ -447,7 +447,9 @@ function renderList(){
   $('#ftog').onclick=function(){openF=!openF;renderList()};
   draw();
 }
-function nk(r){var f=function(v){return (v||'').toLowerCase().replace(/\s+/g,'').replace(/\*+/g,'*')};return f(r.trade)?f(r.trade)+'|'+f(r.common):''}
+function nk(r){var f=function(v){return (v||'').toLowerCase().replace(/\s+/g,'').replace(/\*+/g,'*')};
+  var cn=function(v){v=(v||'').toLowerCase();var w=(v.match(/[a-z\u0e00-\u0e7f]+/g)||[]).filter(function(x,i,a){return a.indexOf(x)===i}).sort().join(',');var nm=(v.match(/\d+(?:[.,]\d+)?/g)||[]).map(function(x){return String(parseFloat(x.replace(',','.')))}).sort().join(',');return w+'|'+nm+(v.indexOf('*')>-1?'*':'')};
+  return f(r.trade)?f(r.trade)+'|'+cn(r.common):''}
 function firstMap(){var m={},c={};
   db.recs.forEach(function(r){var k=nk(r);if(k){c[k]=(c[k]||0)+1;m[k]=r.id}});
   Object.keys(m).forEach(function(k){if(c[k]!==1)delete m[k]});return m}
