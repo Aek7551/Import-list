@@ -73,6 +73,11 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mu
 .badge{flex:none;font-size:12px;font-weight:700;border-radius:999px;padding:2px 10px;white-space:nowrap}
 .badge.ok{background:var(--ok-soft);color:var(--ok)} .badge.bad{background:var(--bad-soft);color:var(--bad)}
 .badge.wait{background:var(--wait-soft);color:var(--wait)} .badge.mute{background:var(--mute-soft);color:var(--muted)}
+.qrow{display:grid;grid-template-columns:minmax(0,1fr) 40%;gap:10px}
+.qrow select{min-width:0}
+.uchips{display:none}
+.uchip{min-height:44px;padding:0 16px;border:1.5px solid var(--line);background:var(--bg);color:var(--fg);border-radius:12px;font:inherit;font-weight:600;font-size:15px;cursor:pointer}
+.uchip[aria-pressed=true]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
 .chip{font-size:12px;border:1px solid var(--line);border-radius:6px;padding:0 6px;color:var(--fg)}
 .mono{font-family:var(--mono)}
 .btn{min-height:48px;border:1.5px solid var(--line);background:var(--bg);color:var(--fg);border-radius:12px;font:inherit;font-weight:500;cursor:pointer;padding:0 14px;flex:1}
@@ -510,6 +515,7 @@ function openSheet(id){
 /* ---------- form ---------- */
 function chips(name,opts,val,cls){return '<div class="seg '+(cls||'')+'" data-name="'+name+'">'+opts.map(function(o){return '<button type="button" data-v="'+o[0]+'" aria-pressed="'+(String(val)===String(o[0]))+'">'+o[1]+'</button>'}).join('')+'</div>'}
 function dl(id,k){return '<datalist id="'+id+'">'+uniq(k).slice(0,300).map(function(v){return '<option value="'+esc(v)+'">'}).join('')+'</datalist>'}
+var QU=['L.','kgs.','กล่อง','ลัง','ซอง','ถัง','กระสอบ'];
 function fld(id,label,val,extra){return '<label class="f">'+label+'<input class="fld" id="f_'+id+'" autocomplete="off" enterkeyhint="next" value="'+esc(val)+'" '+(extra||'')+'></label>'}
 /* ---- หลาย batch: เก็บเป็นข้อความเดียว คั่นด้วย " / " (ส่งออก Excel แยกเป็นบรรทัดในช่องเดียว) ---- */
 var BRE=/^(.*?)\s*=\s*([\d.,]+)\s*(.*)$/;
@@ -612,7 +618,7 @@ function renderForm(rec){
    fld('maker','ผู้ผลิต',r.maker,'list="dl_maker"')+
    fld('importer','ผู้นำเข้า',r.importer,'list="dl_importer"')+
    '<label class="f">ประเภท'+chips('type',[[1,'วัตถุดิบเชิงเดี่ยว'],[2,'BULK'],[3,'FG'],[4,'ปั่นผสม'],[5,'อื่นๆ']],form.type)+'</label>'+
-   fld('qty','จำนวนรวม (เช่น 1,600 L. หรือ 1,000 kgs.)',r.qty)+'</div>'+
+   '<label class="f">จำนวนรวม</label><div class="qrow"><input class="fld" id="q_num" inputmode="decimal" autocomplete="off" enterkeyhint="next" placeholder="ตัวเลข เช่น 1,600"><select id="q_unit" class="fld" aria-label="หน่วย"></select></div><input type="hidden" id="f_qty" value="'+esc(r.qty)+'"></div>'+
    '<div class="panel"><h2>Batch / pH / Density</h2><div id="bwrap"></div>'+
    '<button class="btn" type="button" id="badd">+ เพิ่ม batch</button>'+
    '<div class="hint">ถ้ายามีหลาย batch ให้กด "+ เพิ่ม batch" แล้วกรอก batch ละหนึ่งชุด (จำนวนถังหรือกระสอบ, pH, Density) ใน Excel จะอยู่ในช่องเดียวกัน แยกเป็นบรรทัด</div></div>'+
@@ -643,6 +649,15 @@ function renderForm(rec){
     ['common','maker','importer'].forEach(function(k){var e=$('#f_'+k);if(!e.value)e.value=m[k]||''});
     form.type=m.type;$$('.seg[data-name=type] button').forEach(function(x){x.setAttribute('aria-pressed',x.dataset.v==String(m.type))});
   };
+  function qSplit(v){var m=/^\s*([\d,]*\.?\d*)\s*(.*)$/.exec(v||'');return [m[1],m[2].trim()]}
+  (function(){var p=qSplit($('#f_qty').value),sel=$('#q_unit'),opts=QU.slice();
+    if(p[1]&&opts.indexOf(p[1])<0)opts.push(p[1]);
+    sel.innerHTML='<option value="">หน่วย</option>'+opts.map(function(u){return '<option value="'+esc(u)+'">'+esc(u)+'</option>'}).join('');
+    sel.value=p[1]||'';$('#q_num').value=p[0];
+    function comb(){var n=$('#q_num').value.trim(),u=sel.value;$('#f_qty').value=(n&&u)?n+' '+u:(n||u)}
+    $('#q_num').addEventListener('input',comb);sel.addEventListener('change',comb);
+    $('#q_num').addEventListener('blur',function(){var n=this.value.replace(/,/g,'').trim();if(n&&!isNaN(+n)){var d=n.indexOf('.')>-1?n.split('.')[1].length:0;this.value=(+n).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});comb()}});
+  })();
   var allTr=$('#dl_trade').innerHTML;
   function tradesFor(c){if(!(c||'').trim())return [];var k=nk({trade:'x',common:c}),seen={},out=[];
     sortedRecs().forEach(function(x){if(x.trade&&!seen[x.trade]&&nk({trade:'x',common:x.common})===k){seen[x.trade]=1;out.push(x)}});return out}
