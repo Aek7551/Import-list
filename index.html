@@ -350,7 +350,7 @@ var FQ=['batch','trade','common','maker','importer'];
 function reEsc(x){return x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}
 function hl(t,q){
   t=String(t==null?'':t);
-  var ws=(q||'').trim().split(/\s+/).filter(Boolean).sort(function(a,b){return b.length-a.length}).map(reEsc);
+  var ws=(q||'').trim().split(/\s+/).filter(Boolean).sort(function(a,b){return b.length-a.length}).map(function(w){return w.split('').map(reEsc).join('\\s*')});
   if(!ws.length)return esc(t);
   return t.split(new RegExp('('+ws.join('|')+')','gi')).map(function(p,i){return i%2?'<mark>'+esc(p)+'</mark>':esc(p)}).join('');
 }
@@ -373,7 +373,7 @@ function match(r,skip){
   if(flt.yy&&+r.date.slice(0,4)+543!==+flt.yy)return false;
   for(var i=0;i<FQ.length;i++){
     var k=FQ[i];if(k===skip)continue;var q=flt[k].trim();if(!q)continue;
-    var h=fval(r,k).toLowerCase();
+    var h=fval(r,k).toLowerCase().replace(/\s+/g,'');
     if(!q.toLowerCase().split(/\s+/).every(function(w){return h.indexOf(w)>-1}))return false;
   }
   return true;
@@ -386,9 +386,9 @@ function suggest(k,q){
     var v=k==='date'?dshow(r.date):(r[k]||'').trim();
     if(!v)return;cnt[v]=(cnt[v]||0)+1;if(k==='date')iso[v]=r.date;
   });
-  var ql=q.trim().toLowerCase(),out=[];
+  var ql=q.trim().toLowerCase().replace(/\s+/g,''),out=[];
   Object.keys(cnt).forEach(function(v){
-    var vl=v.toLowerCase(),sc=-1;
+    var vl=v.toLowerCase().replace(/\s+/g,''),sc=-1;
     if(!ql)sc=3;else if(vl.indexOf(ql)===0)sc=0;else if(vl.indexOf(ql)>0)sc=1;else if(ql.length>1&&subseq(ql,vl))sc=2;
     if(sc>=0)out.push([v,cnt[v],sc]);
   });
