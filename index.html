@@ -993,37 +993,37 @@ function toTrash(r){db.trash=(db.trash||[]);var c={};F.forEach(function(k){c[k]=
 function delRec(r){toTrash(r);db.recs=db.recs.filter(function(x){return x.id!==r.id});delete db.dirty[r.uid];db.tomb.push({uid:r.uid,upd:Date.now()})}
 var FLB={date:'วันที่',trade:'ชื่อการค้า',common:'ชื่อสามัญ',maker:'ผู้ผลิต',importer:'ผู้นำเข้า',type:'ประเภท',batch:'Batch',qty:'จำนวน',color:'สี',ph:'pH',dens:'Density',dil:'Dilution',ai:'ผลวิเคราะห์',labdate:'วันผลแลป',res:'ผลตรวจสอบ',insp:'ผู้ตรวจสอบ',note:'หมายเหตุ'};
 var STL={pass:'ผ่าน',fail:'ไม่ผ่าน',wait:'รอผล',skip:'ไม่ส่งวิเคราะห์',none:'ยังไม่ระบุผล'};
-function findMaybe(){
-  var skip={};findDups().forEach(function(x){x.del.forEach(function(r){skip[r.uid]=1})});
-  var g={};db.recs.forEach(function(r){if(skip[r.uid])return;var k=[r.date,(r.trade||'').replace(/\s+/g,'').toLowerCase(),bKey(r)].join('|');(g[k]=g[k]||[]).push(r)});
+function dupGroups(){
+  var g={};db.recs.forEach(function(r){var k=[r.date,(r.trade||'').replace(/\s+/g,'').toLowerCase(),bKey(r)].join('|');(g[k]=g[k]||[]).push(r)});
   var out=[];Object.keys(g).forEach(function(k){var a=g[k];if(a.length>1)out.push(a.slice().sort(function(x,y){return (y.upd||0)-(x.upd||0)}))});
   return out.sort(function(a,b){return (b[0].date||'').localeCompare(a[0].date||'')});
 }
-function maybeHtml(){
-  var m=findMaybe();if(!m.length)return '';
-  return '<div class="hint" style="margin-top:14px"><b>อาจซ้ำ ('+m.length+' กลุ่ม) · ต่างกันบางช่อง ตรวจเอง</b><br>วันที่ ชื่อการค้า และ Batch เดียวกัน แต่ข้อมูลบางช่องไม่เหมือนกัน แอปไม่ลบให้เอง ดูที่ "ต่างกันที่" แล้วเลือกลบอันที่ไม่ต้องการ</div>'+
-   m.slice(0,30).map(function(a){var k=a[0];return '<div class="bcard" style="margin-top:8px"><div><b>'+esc(k.trade)+'</b> · '+esc(dshow(k.date))+' · '+esc(k.batch||'')+'</div>'+
-    a.map(function(r,i){var df=i===0?[]:F.filter(function(f){return String(r[f]==null?'':r[f])!==String(k[f]==null?'':k[f])}).map(function(f){return FLB[f]||f});
-     return '<div class="hint" style="margin-top:6px"><b>'+(i===0?'ล่าสุด':'อีกอัน')+'</b> ชุด '+esc(r.g||'A')+' · '+STL[statusKey(r)]+(r.note?' · '+esc(r.note):'')+(i?'<br>ต่างกันที่: '+(df.length?esc(df.join(', ')):'เหมือนกันทุกช่อง'):'')+'</div>'+
-      '<button class="btn danger dm1" data-uid="'+esc(r.uid)+'" style="margin-top:4px">ลบอันนี้</button>'}).join('')+'</div>'}).join('')+(m.length>30?'<div class="hint">แสดง 30 กลุ่มแรก</div>':'');
-}
+var DROWS=[['g','ชุด'],['st','สถานะ'],['common','ชื่อสามัญ'],['maker','ผู้ผลิต'],['importer','ผู้นำเข้า'],['type','ประเภท'],['batch','Batch'],['qty','จำนวน'],['color','สี'],['ph','pH'],['dens','Density'],['dil','Dilution'],['ai','ผลวิเคราะห์'],['labdate','วันผลแลป'],['insp','ผู้ตรวจสอบ'],['note','หมายเหตุ']];
+function dval(r,k){if(k==='st')return STL[statusKey(r)];if(k==='labdate'&&r.labdate)return dshow(r.labdate);var v=r[k];return v==null?'':String(v)}
 function dupHtml(){
-  var d=findDups();if(!d.length)return '<div class="hint">ไม่พบรายการที่ซ้ำแบบเหมือนกันทุกช่องหรือมีฉบับที่ผลชัดเจนกว่า</div>'+maybeHtml();
-  var n=d.reduce(function(a,x){return a+x.del.length},0);
-  return '<div class="hint">พบ '+d.length+' กลุ่มที่ซ้ำ ('+n+' รายการเกิน) แสดงเฉพาะรายการที่ Batch เดียวกัน และอันหนึ่งผลชัดเจนกว่า (เช่น รอผลกับผ่าน) หรือเหมือนกันทุกช่อง ฉบับที่เก็บคือฉบับที่ผลชัดเจนกว่า</div>'+
-   d.slice(0,40).map(function(x,i){return '<div class="bcard" style="margin-top:8px"><div><b>'+esc(x.keep.trade)+'</b> · '+esc(dshow(x.keep.date))+' · '+esc(x.keep.batch||'')+'</div>'+
-    '<div class="hint">เก็บไว้: '+STL[statusKey(x.keep)]+(x.keep.note?' · '+esc(x.keep.note):'')+'</div>'+
-    x.del.map(function(r){var df=F.filter(function(f){return f!=='g'&&String(r[f]==null?'':r[f])!==String(x.keep[f]==null?'':x.keep[f])}).map(function(f){return FLB[f]||f});
-      return '<div class="hint" style="color:var(--bad)">ลบ: '+STL[statusKey(r)]+(r.note?' · '+esc(r.note):'')+'</div><div class="hint">'+(df.length?'ต่างกันที่: '+esc(df.join(', ')):'เหมือนกันทุกช่อง')+'</div>'}).join('')+
-    '<button class="btn danger dd1" data-i="'+i+'">ลบรายการที่ซ้ำกลุ่มนี้</button></div>'}).join('')+(d.length>40?'<div class="hint">แสดง 40 กลุ่มแรก ลบแล้วกดตรวจอีกครั้งเพื่อดูที่เหลือ</div>':'')+
-   '<div class="btns" style="margin-top:8px"><button class="btn danger" id="ddall">ลบรายการซ้ำทั้งหมด ('+n+' รายการ)</button></div>'+maybeHtml();
+  var m=dupGroups();
+  if(!m.length)return '<div class="hint">ไม่พบรายการที่วันที่ ชื่อการค้า และ Batch เดียวกัน</div>';
+  var cap=40,hl='background:rgba(255,193,7,.35);border-radius:4px;font-weight:600';
+  return '<div class="hint"><b>พบ '+m.length+' กลุ่มที่วันที่ ชื่อการค้า และ Batch เดียวกัน</b><br>แสดงเทียบกันเป็นคอลัมน์ ช่องที่ <span style="'+hl+';padding:0 4px">ไฮไลต์เหลือง</span> คือช่องที่ต่างกัน แอปไม่ลบให้เอง เลือกกด "ลบอันนี้" เอง (กู้คืนได้จากรายการที่ลบล่าสุด)</div>'+
+  m.slice(0,cap).map(function(a){
+    var k=a[0],n=a.length,cols='64px repeat('+n+',minmax(120px,1fr))';
+    var diff=DROWS.filter(function(d){return a.some(function(r){return dval(r,d[0])!==dval(k,d[0])})}).length;
+    var h='<div class="bcard" style="margin-top:10px"><div><b>'+esc(k.trade)+'</b> · '+esc(dshow(k.date))+'</div>'+
+     '<div class="hint">'+(diff?'ต่างกัน '+diff+' ช่อง':'เหมือนกันทุกช่อง')+'</div><div style="overflow-x:auto"><div style="display:grid;grid-template-columns:'+cols+';gap:4px;font-size:13px;min-width:'+(64+n*120)+'px">';
+    h+='<div></div>'+a.map(function(r,i){return '<div style="font-weight:700">'+(i===0?'ล่าสุด':'อันที่ '+(i+1))+'</div>'}).join('');
+    DROWS.forEach(function(d){
+      var vs=a.map(function(r){return dval(r,d[0])});
+      if(!vs.some(function(v){return v}))return;
+      var dif=vs.some(function(v){return v!==vs[0]});
+      h+='<div style="opacity:.7">'+d[1]+'</div>'+vs.map(function(v){return '<div style="word-break:break-word;padding:2px 4px;'+(dif?hl:'')+'">'+(v?esc(v):'–')+'</div>'}).join('');
+    });
+    h+='<div></div>'+a.map(function(r){return '<div><button class="btn danger dm1" data-uid="'+esc(r.uid)+'" style="width:100%;padding:8px 4px">ลบอันนี้</button></div>'}).join('');
+    return h+'</div></div></div>'}).join('')+(m.length>cap?'<div class="hint">แสดง '+cap+' กลุ่มแรก ลบแล้วกดตรวจอีกครั้งเพื่อดูที่เหลือ</div>':'');
 }
 function wireDup(){
   var box=$('#dupbox');if(!box)return;
-  var tt=function(btn,label,fn){var t=null;btn.onclick=function(){if(t){clearTimeout(t);fn();return}btn.textContent='แตะอีกครั้งเพื่อยืนยันการลบ';t=setTimeout(function(){t=null;btn.textContent=label},3000)}};
-  $$('.dd1',box).forEach(function(b){tt(b,'ลบรายการที่ซ้ำกลุ่มนี้',function(){var x=findDups()[+b.dataset.i];if(x){x.del.forEach(delRec);saveAndSync();toast('ลบแล้ว');renderMore();$('#dupbtn').click()}})});
+  var tt=function(btn,label,fn){var t=null;btn.onclick=function(){if(t){clearTimeout(t);fn();return}btn.textContent='แตะซ้ำเพื่อลบ';t=setTimeout(function(){t=null;btn.textContent=label},3000)}};
   $$('.dm1',box).forEach(function(b){tt(b,'ลบอันนี้',function(){var r=db.recs.filter(function(x){return x.uid===b.dataset.uid})[0];if(r){delRec(r);saveAndSync();toast('ลบแล้ว (กู้คืนได้)');renderMore();$('#dupbtn').click()}})});
-  var a=$('#ddall');if(a)tt(a,a.textContent,function(){var d=findDups(),n=0;d.forEach(function(x){x.del.forEach(function(r){delRec(r);n++})});saveAndSync();toast('ลบ '+n+' รายการ');renderMore();$('#dupbtn').click()});
 }
 function renderMore(){
   var ms=months().reverse();
