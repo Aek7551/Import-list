@@ -629,7 +629,7 @@ function renderForm(rec){
    fld('color','สี',r.color,'list="dl_color"')+
    '<label class="f">Dilution'+chips('dil',[['','ไม่ระบุ'],['pass','ผ่าน'],['fail','ไม่ผ่าน']],form.dil)+'</label>'+
    '<div class="f">%Ai / ผลวิเคราะห์ (กรอกได้หลายค่า)<div id="awrap" style="display:grid;gap:8px;margin-top:6px"></div><div class="qchips" id="achips"></div><button class="btn" type="button" id="aadd">+ เพิ่มค่า</button></div>'+
-   '<label class="f">วันผลแลปออก<input class="fld" id="f_labdate" type="date" value="'+esc(r.labdate)+'"></label>'+
+   '<div class="drow"><label class="f">วันผลแลปออก<input class="fld" id="f_labdate" type="date" value="'+esc(r.labdate)+'"></label><button type="button" class="btn sm" id="labclr">ล้างวันที่</button></div>'+
    '<label class="f">ผลการตรวจสอบ'+chips('res',[['','ยังไม่ระบุ'],['pass','ผ่าน'],['fail','ไม่ผ่าน']],form.res,'res')+'</label>'+
    fld('insp','ผู้ตรวจสอบ',r.insp,'list="dl_insp"')+'</div>'+
    '<div class="panel">'+fld('note','หมายเหตุ',r.note)+
@@ -685,6 +685,7 @@ function renderForm(rec){
 }
 document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('#nwbtn');if(b){form.nw=!form.nw;b.setAttribute('aria-pressed',form.nw?'true':'false')}});
 $('#fcancel').onclick=function(){go('list')};
+document.addEventListener('click',function(e){if(e.target&&e.target.id==='labclr'){var i=$('#f_labdate');if(i){i.value='';i.dispatchEvent(new Event('input',{bubbles:true}))}}});
 $('#fsave').onclick=function(){
   var g=function(k){return $('#f_'+k).value.trim()};
   if(!g('trade')||!g('date')){$('#ferr').textContent='กรอกวันที่และชื่อการค้าก่อนบันทึก';return}
