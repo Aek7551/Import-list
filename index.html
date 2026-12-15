@@ -42,7 +42,8 @@ header{padding:12px 0 6px;display:flex;align-items:baseline;justify-content:spac
 .seg2 button,.chk{min-height:44px;border:1.5px solid var(--line);background:var(--bg);color:var(--fg);border-radius:12px;font:inherit;font-weight:600;cursor:pointer}
 .seg2 button[aria-pressed=true]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
 .drow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:end}
-.drow>label{min-width:0}
+.drow>label,.drow>.f{min-width:0}
+.wh{display:grid;grid-template-columns:.8fr 1.2fr 1fr;gap:6px}.wh select{width:100%;min-width:0;padding:0 4px;text-align:center}
 .drow input[type=date]{-webkit-appearance:none;appearance:none;display:block;max-width:100%}
 .drow .btn.sm{min-height:48px;padding:0 18px}
 header h1{font-size:19px;margin:0}
@@ -1116,24 +1117,38 @@ function addUnit(ms,n,u){var d=new Date(ms);
   if(u==='d')return ms+n*864e5; if(u==='w')return ms+n*7*864e5;
   var mm=u==='y'?n*12:n,t=d.getUTCFullYear()*12+d.getUTCMonth()+mm,y=Math.floor(t/12),m=((t%12)+12)%12;
   return Date.UTC(y,m,Math.min(d.getUTCDate(),dim(y,m)))}
+var TMN=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+function whBuild(id){var h=$('.wh[data-for='+id+']'),y0=new Date().getFullYear()-10,o='<option value="">วัน</option>',m='<option value="">เดือน</option>',y='<option value="">ปี พ.ศ.</option>',i;
+  for(i=1;i<=31;i++)o+='<option value="'+i+'">'+i+'</option>';
+  for(i=0;i<12;i++)m+='<option value="'+(i+1)+'">'+TMN[i]+'</option>';
+  for(i=y0;i<=y0+30;i++)y+='<option value="'+i+'">'+(i+543)+'</option>';
+  h.innerHTML='<select aria-label="วัน">'+o+'</select><select aria-label="เดือน">'+m+'</select><select aria-label="ปี พ.ศ.">'+y+'</select>';
+  var ss=h.querySelectorAll('select');
+  var rd=function(){var d=+ss[0].value,mo=+ss[1].value,ye=+ss[2].value;
+    if(d&&mo&&ye){var mx=dim(ye,mo-1);if(d>mx){d=mx;ss[0].value=d}$('#'+id).value=ye+'-'+pad(mo)+'-'+pad(d)}else $('#'+id).value='';calcDt()};
+  ss.forEach(function(e){e.onchange=rd})}
+function whSet(id,iso){var ss=$('.wh[data-for='+id+']').querySelectorAll('select'),p=pIso(iso);$('#'+id).value=p==null?'':iso;
+  if(p==null){ss.forEach(function(e){e.value=''});return}var v=iso.split('-');
+  if(!ss[2].querySelector('option[value="'+(+v[0])+'"]')){var op=document.createElement('option');op.value=+v[0];op.textContent=(+v[0])+543;ss[2].appendChild(op)}
+  ss[0].value=+v[2];ss[1].value=+v[1];ss[2].value=+v[0]}
 var dtS={inc:false,sign:1};
 function drawDt(){
   var el=$('#dtm');if(el.dataset.on){calcDt();return}el.dataset.on=1;
   el.innerHTML='<div class="panel"><h2>ระยะห่างระหว่าง 2 วันที่</h2>'+
-   '<div class="drow"><label class="f">วันที่เริ่มต้น<input type="date" id="d1"></label><button type="button" class="btn sm" id="d1t">วันนี้</button></div>'+
-   '<div class="drow"><label class="f">วันที่สิ้นสุด<input type="date" id="d2"></label><button type="button" class="btn sm" id="d2t">วันนี้</button></div>'+
+   '<div class="drow"><div class="f">วันที่เริ่มต้น<span class="wh" data-for="d1"></span><input type="hidden" id="d1"></div><button type="button" class="btn sm" id="d1t">วันนี้</button></div>'+
+   '<div class="drow"><div class="f">วันที่สิ้นสุด<span class="wh" data-for="d2"></span><input type="hidden" id="d2"></div><button type="button" class="btn sm" id="d2t">วันนี้</button></div>'+
    '<div class="row2" style="display:flex;gap:8px"><button type="button" class="btn" id="dsw">⇅ สลับวันที่</button><button type="button" class="chk" id="dinc" style="flex:1" aria-pressed="false">นับรวมวันแรก: ปิด</button></div>'+
    '<div id="dres"></div></div>'+
    '<div class="panel"><h2>บวก/ลบจากวันที่</h2>'+
-   '<div class="drow"><label class="f">วันที่ตั้งต้น<input type="date" id="a1"></label><button type="button" class="btn sm" id="a1t">วันนี้</button></div>'+
+   '<div class="drow"><div class="f">วันที่ตั้งต้น<span class="wh" data-for="a1"></span><input type="hidden" id="a1"></div><button type="button" class="btn sm" id="a1t">วันนี้</button></div>'+
    '<div class="seg2" id="asg"><button type="button" data-s="1" aria-pressed="true">+ บวก</button><button type="button" data-s="-1" aria-pressed="false">− ลบ</button></div>'+
    '<div class="drow" style="grid-template-columns:1fr 1fr"><label class="f">จำนวน<input id="an" inputmode="numeric" autocomplete="off" placeholder="เช่น 24"></label><label class="f">หน่วย<select id="au"><option value="d">วัน</option><option value="w">สัปดาห์</option><option value="m" selected>เดือน</option><option value="y">ปี</option></select></label></div>'+
    '<div id="ares"></div></div>';
   var t=toIso(Date.UTC(new Date().getFullYear(),new Date().getMonth(),new Date().getDate()));
-  $('#d2').value=t;$('#a1').value=t;
-  ['d1','d2','a1'].forEach(function(k){$('#'+k).oninput=calcDt;$('#'+k+'t').onclick=function(){$('#'+k).value=t;calcDt()}});
+  ['d1','d2','a1'].forEach(function(k){whBuild(k);$('#'+k+'t').onclick=function(){whSet(k,t);calcDt()}});
+  whSet('d2',t);whSet('a1',t);
   $('#an').oninput=calcDt;$('#au').onchange=calcDt;
-  $('#dsw').onclick=function(){var a=$('#d1').value;$('#d1').value=$('#d2').value;$('#d2').value=a;calcDt()};
+  $('#dsw').onclick=function(){var a=$('#d1').value,b=$('#d2').value;whSet('d1',b);whSet('d2',a);calcDt()};
   $('#dinc').onclick=function(){dtS.inc=!dtS.inc;this.setAttribute('aria-pressed',dtS.inc);this.textContent='นับรวมวันแรก: '+(dtS.inc?'เปิด':'ปิด');calcDt()};
   $$('#asg button').forEach(function(b){b.onclick=function(){dtS.sign=+b.dataset.s;$$('#asg button').forEach(function(x){x.setAttribute('aria-pressed',x===b?'true':'false')});calcDt()}});
   calcDt();
